@@ -17,15 +17,17 @@ import {
 } from '@tanstack/react-table'
 import type { Column, Row, SortFn } from '@tanstack/react-table'
 import { useNavigate, useSearch } from '@tanstack/react-router'
-import { Church, FilterX, Sparkles } from 'lucide-react'
+import { FilterX, Plus } from 'lucide-react'
 import { useDefaultLayout } from 'react-resizable-panels'
 import { toast } from 'sonner'
 import { useApp } from '../AppContext'
 import ModPicker from '../components/ModPicker'
 import DebouncedInput from '../components/DebouncedInput'
-import FaithDetailPanel, { Swatch } from '../components/FaithDetailPanel'
+import FaithCreatePanel from '../components/FaithCreatePanel'
+import FaithDetailPanel from '../components/FaithDetailPanel'
 import ReferenceDisplay from '../components/ReferenceDisplay'
 import ReferenceInput from '../components/ReferenceInput'
+import { Swatch } from '../components/Swatch'
 import { Badge } from '@/components/ui/badge'
 import { Button } from '@/components/ui/button'
 import { Card, CardContent } from '@/components/ui/card'
@@ -45,31 +47,14 @@ import {
 } from '@/components/ui/table'
 import { ToggleGroup, ToggleGroupItem } from '@/components/ui/toggle-group'
 import { cn } from '@/lib/utils'
-import { buildRows, normId } from '@/lib/faithView'
+import { buildFaithRows, normId } from '@/lib/faithView'
 import type { FaithListRow } from '@/lib/faithView'
 import type { ReligionData } from '@shared/types'
-
-/** Badge for a row's kind: a filled church for a religion, an outline one for a faith. */
-function KindBadge({ kind }: { kind: 'religion' | 'faith' }): React.JSX.Element {
-  const isReligion = kind === 'religion'
-  return (
-    <Badge
-      variant="outline"
-      className={
-        isReligion
-          ? 'border-amber-500/30 bg-amber-500/10 text-amber-700 dark:text-amber-400'
-          : 'border-violet-500/30 bg-violet-500/10 text-violet-700 dark:text-violet-400'
-      }
-    >
-      {isReligion ? <Church className="fill-current" /> : <Sparkles />}
-      {isReligion ? 'Religion' : 'Faith'}
-    </Badge>
-  )
-}
+import type { FaithSearch } from '../router'
 
 /** Which control a column renders in the filter row under its header. */
 interface FaithColumnMeta {
-  filter: 'text' | 'kind' | 'parent' | 'none'
+  filter: 'text' | 'religion' | 'none'
 }
 
 const features = tableFeatures({
@@ -78,9 +63,9 @@ const features = tableFeatures({
   globalFilteringFeature,
   rowSortingFeature,
   filteredRowModel: createFilteredRowModel(),
-  // Faceting feeds the parent picker the values actually present in the data;
-  // its facets ignore its own filter, so its options stay put while the other
-  // columns narrow them.
+  // Faceting feeds the religion picker the values actually present in the
+  // data; its facets ignore its own filter, so its options stay put while the
+  // other columns narrow them.
   facetedRowModel: createFacetedRowModel(),
   facetedUniqueValues: createFacetedUniqueValues(),
   sortedRowModel: createSortedRowModel(),
@@ -107,12 +92,6 @@ const bySortableString: SortFn<Features, FaithListRow> = (
 const columnHelper = createColumnHelper<Features, FaithListRow>()
 
 const columns = columnHelper.columns([
-  columnHelper.accessor('kind', {
-    header: 'Kind',
-    filterFn: 'equalsString',
-    meta: { filter: 'kind' },
-    cell: (info) => <KindBadge kind={info.getValue()} />
-  }),
   columnHelper.accessor('id', {
     header: 'ID',
     sortFn: bySortableString,
@@ -120,9 +99,7 @@ const columns = columnHelper.columns([
     meta: { filter: 'text' },
     cell: (info) => (
       <span className="flex items-center gap-2">
-        {info.row.original.kind === 'faith' && (
-          <Swatch hex={info.row.original.color} className="size-3 shrink-0" />
-        )}
+        <Swatch hex={info.row.original.color} className="size-3 shrink-0" />
         <span className="truncate font-mono">{info.getValue()}</span>
       </span>
     )
@@ -148,23 +125,12 @@ const columns = columnHelper.columns([
       </>
     )
   }),
-  columnHelper.accessor('parent', {
-    header: 'Religion / family',
+  columnHelper.accessor('religion', {
+    header: 'Religion',
     sortFn: bySortableString,
     filterFn: 'equalsString',
-    meta: { filter: 'parent' }
-    // Cell rendering is overridden in the body: it needs openRow to navigate.
-  }),
-  columnHelper.accessor('faiths', {
-    header: 'Faiths',
-    meta: { filter: 'none' },
-    enableColumnFilter: false,
-    cell: (info) =>
-      info.row.original.kind === 'religion' ? (
-        info.getValue()
-      ) : (
-        <em className="text-muted-foreground">—</em>
-      )
+    meta: { filter: 'religion' }
+    // Cell rendering is overridden in the body: it needs the navigate handler.
   }),
   columnHelper.accessor('adherents', {
     header: 'Adherents',
@@ -176,7 +142,7 @@ const columns = columnHelper.columns([
 
 interface ColumnFilterProps {
   column: Column<Features, FaithListRow>
-  /** Display name for a religion or family id, so the picker can offer "Name (id)" */
+  /** Display name for a religion id, so the picker can offer "Name (id)" */
   nameOf: (id: string) => string | null
 }
 
@@ -184,7 +150,7 @@ interface ColumnFilterProps {
 function ColumnFilter({ column, nameOf }: ColumnFilterProps): React.JSX.Element | null {
   const kind = column.columnDef.meta?.filter ?? 'text'
   const value = (column.getFilterValue() as string | undefined) ?? ''
-  const facets = kind === 'parent' ? column.getFacetedUniqueValues() : null
+  const facets = kind === 'religion' ? column.getFacetedUniqueValues() : null
 
   const options = useMemo(
     () =>
@@ -198,25 +164,6 @@ function ColumnFilter({ column, nameOf }: ColumnFilterProps): React.JSX.Element 
   )
 
   if (kind === 'none') return null
-
-  if (kind === 'kind') {
-    return (
-      <ToggleGroup
-        type="single"
-        variant="outline"
-        size="sm"
-        spacing={0}
-        className="font-normal"
-        value={value === '' ? 'all' : value}
-        onValueChange={(v) => v && column.setFilterValue(v === 'all' ? '' : v)}
-        aria-label="Filter by kind"
-      >
-        <ToggleGroupItem value="all">All</ToggleGroupItem>
-        <ToggleGroupItem value="religion">Religions</ToggleGroupItem>
-        <ToggleGroupItem value="faith">Faiths</ToggleGroupItem>
-      </ToggleGroup>
-    )
-  }
 
   if (kind === 'text') {
     return (
@@ -241,11 +188,6 @@ function ColumnFilter({ column, nameOf }: ColumnFilterProps): React.JSX.Element 
   )
 }
 
-interface Selection {
-  kind: 'religion' | 'faith'
-  id: string
-}
-
 export default function FaithEditorPage(): React.JSX.Element {
   const { settings, selectedMod } = useApp()
   const { isMobile, setOpen, setOpenMobile } = useSidebar()
@@ -256,7 +198,8 @@ export default function FaithEditorPage(): React.JSX.Element {
   /** Hide the base game's definitions, leaving only what the mod defines */
   const [modOnly, setModOnly] = useState(false)
   // Which row is open lives in the URL, not in state, so opening one pushes a
-  // history entry and the mouse "back" button returns to the list.
+  // history entry and the mouse "back" button returns to the list. `create`
+  // opens the new-faith panel instead of a row.
   const search = useSearch({ from: '/faiths' })
   const { defaultLayout, onLayoutChanged } = useDefaultLayout({
     id: 'faith-editor-detail',
@@ -268,33 +211,51 @@ export default function FaithEditorPage(): React.JSX.Element {
   const gameDir = settings?.gameDir ?? null
   const replacePaths = useMemo(() => selectedMod?.replacePaths ?? [], [selectedMod])
 
-  const openRow = (kind: 'religion' | 'faith', id: string): void => {
-    void navigate({ to: '/faiths', search: { id, kind } })
-    // Give the list and the form the full width: fold the tools sidebar away
+  const go = (next: FaithSearch, replace = false): void => {
+    void navigate({ to: '/faiths', search: next, replace })
+  }
+
+  /** Give the list and the form the full width: fold the tools sidebar away. */
+  const collapseSidebar = (): void => {
     if (isMobile) setOpenMobile(false)
     else setOpen(false)
+  }
+
+  const openRow = (id: string): void => {
+    go({ id })
+    collapseSidebar()
+  }
+
+  const openCreate = (religion?: string): void => {
+    go({ create: true, religion })
+    collapseSidebar()
   }
 
   // Closing replaces rather than pushes, so "back" from the list doesn't drop
   // straight back into the row that was just closed.
   const closeRow = (): void => {
-    void navigate({ to: '/faiths', search: {}, replace: true })
+    go({}, true)
   }
 
-  const reload = (): void => {
+  const openReligion = (id: string): void => {
+    void navigate({ to: '/religions', search: { id } })
+  }
+
+  const reload = async (): Promise<void> => {
     if (!modPath) {
       setData(null)
       return
     }
     setLoading(true)
-    window.ck3tools
-      .getReligionData(gameDir, modPath, replacePaths)
-      .then(setData)
-      .finally(() => setLoading(false))
+    try {
+      setData(await window.ck3tools.getReligionData(gameDir, modPath, replacePaths))
+    } finally {
+      setLoading(false)
+    }
   }
 
   // eslint-disable-next-line react-hooks/exhaustive-deps
-  useEffect(reload, [modPath])
+  useEffect(() => void reload(), [modPath])
 
   // Switching mods invalidates the open row, but only on a real change: on the
   // first render the URL may already carry a deep link that must survive.
@@ -312,33 +273,23 @@ export default function FaithEditorPage(): React.JSX.Element {
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [modPath])
 
-  /**
-   * Display name for a religion id (a faith's parent) or a family id (a
-   * religion's), matched lowercased like every other id in the app.
-   */
-  const referenceName = useMemo(() => {
+  /** Display name for a religion id, matched lowercased like every other id. */
+  const religionName = useMemo(() => {
     const names = new Map<string, string>()
     for (const r of data?.religions ?? []) {
       if (r.localizedName !== null) names.set(normId(r.id), r.localizedName)
     }
-    for (const f of data?.families ?? []) {
-      if (f.name !== null) names.set(normId(f.id), f.name)
-    }
     return (id: string): string | null => names.get(normId(id)) ?? null
   }, [data])
 
-  // Religions lead their own faiths, and the biggest congregations lead the
-  // rest. The table's own sorting layers on top when a header is clicked.
+  const allRows = useMemo(() => (data ? buildFaithRows(data) : []), [data])
+
+  // Biggest congregations first. The table's own sorting layers on top when a
+  // header is clicked.
   const rows = useMemo(() => {
-    const all = data ? buildRows(data) : []
-    const visible = modOnly ? all.filter((r) => r.inMod || !r.defined) : all
-    return visible.sort(
-      (a, b) =>
-        Number(b.kind === 'religion') - Number(a.kind === 'religion') ||
-        b.adherents - a.adherents ||
-        numericAware(a.id, b.id)
-    )
-  }, [data, modOnly])
+    const visible = modOnly ? allRows.filter((r) => r.inMod || !r.defined) : allRows
+    return [...visible].sort((a, b) => b.adherents - a.adherents || numericAware(a.id, b.id))
+  }, [allRows, modOnly])
 
   const table = useTable({
     features,
@@ -348,7 +299,7 @@ export default function FaithEditorPage(): React.JSX.Element {
       String(row.getValue(columnId) ?? '')
         .toLowerCase()
         .includes(String(filterValue).toLowerCase()),
-    getRowId: (r: FaithListRow) => `${r.kind}:${normId(r.id)}`
+    getRowId: (r: FaithListRow) => normId(r.id)
   })
 
   const globalFilter = (table.state.globalFilter as string | undefined) ?? ''
@@ -360,28 +311,25 @@ export default function FaithEditorPage(): React.JSX.Element {
     table.setGlobalFilter('')
   }
 
-  // Resolve the id in the URL against the scan. The caller's `kind` is trusted
-  // when it matches, but falls back to the other list rather than erroring.
-  const selected: Selection | null = useMemo(() => {
+  // Resolve the id in the URL against the scan: a faith (defined or merely
+  // professed) opens here; a religion's id belongs to the Religion Editor and
+  // is handed over; anything else falls back to the list with a toast.
+  const selected: string | null = useMemo(() => {
     if (!search.id || !data) return null
-    const norm = normId(search.id)
-    const has = {
-      religion: data.religions.some((r) => normId(r.id) === norm),
-      faith:
-        data.faiths.some((f) => normId(f.id) === norm) ||
-        data.adherents.some((a) => normId(a.faith) === norm)
-    }
-    const preferred = search.kind ?? 'faith'
-    const other = preferred === 'faith' ? 'religion' : 'faith'
-    const kind = has[preferred] ? preferred : has[other] ? other : null
-    return kind === null ? null : { kind, id: search.id }
-  }, [search.id, search.kind, data])
+    const key = normId(search.id)
+    const isFaith =
+      data.faiths.some((f) => normId(f.id) === key) ||
+      data.adherents.some((a) => normId(a.faith) === key)
+    return isFaith ? search.id : null
+  }, [search.id, data])
 
-  // An id that survives the scan but matches nothing (e.g. a deep link from a
-  // character whose faith isn't defined) falls back to the list with a toast.
   useEffect(() => {
     if (!search.id || !data || selected) return
-    toast.error(`"${search.id}" isn't a religion or faith in ${selectedMod?.name ?? 'this mod'}`)
+    if (data.religions.some((r) => normId(r.id) === normId(search.id!))) {
+      void navigate({ to: '/religions', search: { id: search.id }, replace: true })
+      return
+    }
+    toast.error(`"${search.id}" isn't a faith in ${selectedMod?.name ?? 'this mod'}`)
     closeRow()
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [search.id, data, selected])
@@ -407,14 +355,18 @@ export default function FaithEditorPage(): React.JSX.Element {
         <h1 className="text-2xl font-semibold">Faith Editor</h1>
       </header>
 
-      {!loading && rows.length === 0 && (
+      {!loading && allRows.length === 0 && (
         <Card>
-          <CardContent>
+          <CardContent className="flex items-center justify-between gap-3">
             <p className="text-sm text-muted-foreground">
-              No religions or faiths found for {selectedMod.name} in{' '}
-              <code className="font-mono">common/religion/religion_types</code>
-              {modOnly ? ' that the mod defines.' : ', and no character references one.'}
+              No faiths found for {selectedMod.name} in{' '}
+              <code className="font-mono">common/religion/religion_types</code>, and no character
+              professes one.
             </p>
+            <Button size="sm" className="shrink-0" onClick={() => openCreate()}>
+              <Plus />
+              New faith
+            </Button>
           </CardContent>
         </Card>
       )}
@@ -425,117 +377,122 @@ export default function FaithEditorPage(): React.JSX.Element {
         defaultLayout={defaultLayout}
         onLayoutChanged={onLayoutChanged}
       >
-        <ResizablePanel id="list" minSize={360} className="flex min-h-0 flex-col gap-2">
-          <div className="flex items-center gap-3">
-            <ToggleGroup
-              type="single"
-              variant="outline"
-              size="sm"
-              spacing={0}
-              value={modOnly ? 'mod' : 'all'}
-              onValueChange={(v) => v && setModOnly(v === 'mod')}
-              aria-label="Which definitions to list"
-            >
-              <ToggleGroupItem value="mod">This mod</ToggleGroupItem>
-              <ToggleGroupItem value="all">With base game</ToggleGroupItem>
-            </ToggleGroup>
-            <div className="ml-auto flex items-center gap-3">
-              <DebouncedInput
-                className="w-64"
-                type="search"
-                placeholder="Filter by id, name, or religion…"
-                value={globalFilter}
-                onChange={(v) => table.setGlobalFilter(v)}
-              />
-              {filtered && (
-                <Button variant="ghost" size="sm" onClick={clearFilters}>
-                  <FilterX />
-                  Clear
-                </Button>
-              )}
-              <span className="text-xs whitespace-nowrap text-muted-foreground">
-                {loading ? 'Loading…' : `${visibleRows.length} / ${rows.length}`}
-              </span>
+        {/* Gated on the UNFILTERED rows: when "This mod" filters everything
+            away the table just goes empty, keeping the toggle to switch back */}
+        {allRows.length > 0 && (
+          <ResizablePanel id="list" minSize={360} className="flex min-h-0 flex-col gap-2">
+            <div className="flex items-center gap-3">
+              <Button size="sm" onClick={() => openCreate()}>
+                <Plus />
+                New faith
+              </Button>
+              <ToggleGroup
+                type="single"
+                variant="outline"
+                size="sm"
+                spacing={0}
+                value={modOnly ? 'mod' : 'all'}
+                onValueChange={(v) => v && setModOnly(v === 'mod')}
+                aria-label="Which definitions to list"
+              >
+                <ToggleGroupItem value="mod">This mod</ToggleGroupItem>
+                <ToggleGroupItem value="all">With base game</ToggleGroupItem>
+              </ToggleGroup>
+              <div className="ml-auto flex items-center gap-3">
+                <DebouncedInput
+                  className="w-64"
+                  type="search"
+                  placeholder="Filter by id, name, or religion…"
+                  value={globalFilter}
+                  onChange={(v) => table.setGlobalFilter(v)}
+                />
+                {filtered && (
+                  <Button variant="ghost" size="sm" onClick={clearFilters}>
+                    <FilterX />
+                    Clear
+                  </Button>
+                )}
+                <span className="text-xs whitespace-nowrap text-muted-foreground">
+                  {loading ? 'Loading…' : `${visibleRows.length} / ${rows.length}`}
+                </span>
+              </div>
             </div>
-          </div>
-          <div className="min-h-0 flex-1 overflow-y-auto rounded-lg border bg-card [&_[data-slot=table-container]]:overflow-visible">
-            <Table>
-              <TableHeader>
-                {table.getHeaderGroups().map((hg) => (
-                  <TableRow key={hg.id} className="hover:bg-transparent">
-                    {hg.headers.map((header) => (
-                      <TableHead
-                        key={header.id}
-                        className="sticky top-0 z-10 h-auto border-b bg-card py-1.5 align-top"
-                      >
-                        <div className="flex flex-col items-stretch gap-1">
-                          <button
-                            type="button"
-                            className="cursor-pointer self-start select-none hover:text-primary"
-                            onClick={header.column.getToggleSortingHandler()}
-                          >
-                            {flexRender(header.column.columnDef.header, header.getContext())}
-                            {{ asc: ' ▲', desc: ' ▼' }[header.column.getIsSorted() as string] ?? ''}
-                          </button>
-                          <ColumnFilter column={header.column} nameOf={referenceName} />
-                        </div>
-                      </TableHead>
-                    ))}
-                  </TableRow>
-                ))}
-              </TableHeader>
-              <TableBody>
-                {visibleRows.map((row) => (
-                  <TableRow
-                    key={row.id}
-                    className={cn(
-                      'cursor-pointer',
-                      selected?.kind === row.original.kind &&
-                        normId(selected.id) === normId(row.original.id) &&
-                        'bg-muted'
-                    )}
-                    onClick={() => openRow(row.original.kind, row.original.id)}
-                  >
-                    {row.getAllCells().map((cell) => (
-                      <TableCell
-                        key={cell.id}
-                        className={cn(
-                          'max-w-70 truncate',
-                          cell.column.id === 'parent'
-                            ? 'max-w-50'
-                            : cell.column.id === 'id'
-                              ? 'max-w-60'
-                              : undefined
-                        )}
-                      >
-                        {cell.column.id === 'parent' ? (
-                          <ReferenceDisplay
-                            value={row.original.parent}
-                            name={
-                              row.original.parent === null
-                                ? null
-                                : referenceName(row.original.parent)
-                            }
-                            onNavigate={
-                              row.original.kind === 'faith'
-                                ? (v) => openRow('religion', v)
+            <div className="min-h-0 flex-1 overflow-y-auto rounded-lg border bg-card [&_[data-slot=table-container]]:overflow-visible">
+              <Table>
+                <TableHeader>
+                  {table.getHeaderGroups().map((hg) => (
+                    <TableRow key={hg.id} className="hover:bg-transparent">
+                      {hg.headers.map((header) => (
+                        <TableHead
+                          key={header.id}
+                          className="sticky top-0 z-10 h-auto border-b bg-card py-1.5 align-top"
+                        >
+                          <div className="flex flex-col items-stretch gap-1">
+                            <button
+                              type="button"
+                              className="cursor-pointer self-start select-none hover:text-primary"
+                              onClick={header.column.getToggleSortingHandler()}
+                            >
+                              {flexRender(header.column.columnDef.header, header.getContext())}
+                              {{ asc: ' ▲', desc: ' ▼' }[header.column.getIsSorted() as string] ??
+                                ''}
+                            </button>
+                            <ColumnFilter column={header.column} nameOf={religionName} />
+                          </div>
+                        </TableHead>
+                      ))}
+                    </TableRow>
+                  ))}
+                </TableHeader>
+                <TableBody>
+                  {visibleRows.map((row) => (
+                    <TableRow
+                      key={row.id}
+                      className={cn(
+                        'cursor-pointer',
+                        selected !== null && normId(selected) === normId(row.original.id) && 'bg-muted'
+                      )}
+                      onClick={() => openRow(row.original.id)}
+                    >
+                      {row.getAllCells().map((cell) => (
+                        <TableCell
+                          key={cell.id}
+                          className={cn(
+                            'max-w-70 truncate',
+                            cell.column.id === 'religion'
+                              ? 'max-w-50'
+                              : cell.column.id === 'id'
+                                ? 'max-w-60'
                                 : undefined
-                            }
-                          />
-                        ) : (
-                          flexRender(cell.column.columnDef.cell, cell.getContext())
-                        )}
-                      </TableCell>
-                    ))}
-                  </TableRow>
-                ))}
-              </TableBody>
-            </Table>
-          </div>
-        </ResizablePanel>
-        {selected && data && modPath && (
+                          )}
+                        >
+                          {cell.column.id === 'religion' ? (
+                            <ReferenceDisplay
+                              value={row.original.religion}
+                              name={
+                                row.original.religion === null
+                                  ? null
+                                  : religionName(row.original.religion)
+                              }
+                              onNavigate={openReligion}
+                            />
+                          ) : (
+                            flexRender(cell.column.columnDef.cell, cell.getContext())
+                          )}
+                        </TableCell>
+                      ))}
+                    </TableRow>
+                  ))}
+                </TableBody>
+              </Table>
+            </div>
+          </ResizablePanel>
+        )}
+        {(selected || search.create) && data && modPath && (
           <>
-            <ResizableHandle withHandle className="mx-2 bg-transparent hover:bg-border" />
+            {allRows.length > 0 && (
+              <ResizableHandle withHandle className="mx-2 bg-transparent hover:bg-border" />
+            )}
             <ResizablePanel
               id="detail"
               defaultSize={440}
@@ -543,19 +500,38 @@ export default function FaithEditorPage(): React.JSX.Element {
               maxSize={760}
               className="flex min-h-0 flex-col"
             >
-              <FaithDetailPanel
-                kind={selected.kind}
-                id={selected.id}
-                data={data}
-                modPath={modPath}
-                gameDir={gameDir}
-                replacePaths={replacePaths}
-                iconNames={iconNames}
-                onOpenRow={openRow}
-                onOpenCharacter={openCharacter}
-                onSaved={reload}
-                onClose={closeRow}
-              />
+              {selected ? (
+                <FaithDetailPanel
+                  id={selected}
+                  data={data}
+                  modPath={modPath}
+                  gameDir={gameDir}
+                  replacePaths={replacePaths}
+                  iconNames={iconNames}
+                  onOpenReligion={openReligion}
+                  onOpenCharacter={openCharacter}
+                  onSaved={() => void reload()}
+                  onClose={closeRow}
+                />
+              ) : (
+                <FaithCreatePanel
+                  // Remount when a fresh deep link brings a different prefill
+                  key={search.religion ?? ''}
+                  modPath={modPath}
+                  gameDir={gameDir}
+                  replacePaths={replacePaths}
+                  data={data}
+                  iconNames={iconNames}
+                  prefillReligion={search.religion ?? null}
+                  onOpenReligion={openReligion}
+                  onCreated={(id) => {
+                    // Reload first: the row the URL is about to point at has to
+                    // exist in the scan, or the deep-link guard bounces it back
+                    void reload().then(() => go({ id }, true))
+                  }}
+                  onClose={closeRow}
+                />
+              )}
             </ResizablePanel>
           </>
         )}
