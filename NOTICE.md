@@ -60,5 +60,14 @@ blender/ipc.ts, the asset menu's handlers included), `src/main/modsIpc.ts` (its 
 ModsHost, over this app's settings) and `src/main/gameIndexWorker.ts` (its
 indexWorker.ts).
 
+## cross-shader
+
+CrusaderPope's shader compiler uses **cross-shader** 0.2.3 by Alain Galvan
+(<https://github.com/alaingalvan/crossshader>, MIT license, kept in the package as
+`license.md`). It was unpublished from the npm registry on 2026-11-26, so a
+fresh `npm ci` could no longer fetch it. The package as npm installed it is kept in
+[vendor/cross-shader-0.2.3.tgz](vendor/cross-shader-0.2.3.tgz), and `package.json`
+installs it from there.
+
 Crusader Kings III and its content belong to Paradox Interactive. Neither this app nor
 CrusaderPope is affiliated with or endorsed by Paradox Interactive.
