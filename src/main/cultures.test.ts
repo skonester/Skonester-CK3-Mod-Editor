@@ -506,7 +506,7 @@ describe('creating', () => {
       })
     ).toEqual({ ok: true })
     expect(read('common/culture/cultures/my_cultures.txt')).toBe(
-      [
+      '\uFEFF' + [
         'spaced_id = {',
         '\tcolor = rgb { 128 149 72 }',
         '\tcreated = 750.1.1',

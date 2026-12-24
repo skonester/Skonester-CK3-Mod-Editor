@@ -173,6 +173,11 @@ describe('applyRulerDesignerDna', () => {
     expect(dna.match(/219_dna = \{/g)).toHaveLength(1)
     const pm = readFileSync(pmPath, 'utf-8')
     expect(pm.match(/219_scripted_appearance = \{/g)).toHaveLength(1)
+    // Both files were new: each starts with one BOM, like vanilla's script files
+    for (const text of [dna, pm]) {
+      expect(text[0]).toBe('\uFEFF')
+      expect(text.match(/\uFEFF/g)).toHaveLength(1)
+    }
     const history = readFileSync(historyPath, 'utf-8')
     expect(history.match(/dna = 219_dna/g)).toHaveLength(1)
     expect(history.match(/has_scripted_appearance/g)).toHaveLength(1)

@@ -433,7 +433,7 @@ describe('addTitleHistoryEntry', () => {
     expect(addTitleHistoryEntry(modPath, 'fresh.txt', 'd_rhodes', patch)).toEqual({ ok: true })
     expect(listTitleHistoryFiles(modPath)).toEqual(['fresh.txt', 'k_hellas.txt'])
     expect(readFileSync(join(modPath, 'history', 'titles', 'fresh.txt'), 'utf-8')).toBe(
-      ['d_rhodes = {', '\t3100.1.1 = {', '\t\tholder = lindos', '\t}', '}', ''].join('\n')
+      '\uFEFF' + ['d_rhodes = {', '\t3100.1.1 = {', '\t\tholder = lindos', '\t}', '}', ''].join('\n')
     )
   })
 

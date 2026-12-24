@@ -4,6 +4,7 @@ import { join } from 'path'
 import { afterAll, beforeAll, describe, expect, it } from 'vitest'
 import { GameIndex } from '../crusaderpope/main/indexer/gameIndex'
 import { eolOf } from '../crusaderpope/main/indexer/override'
+import { composeLoc } from '../crusaderpope/main/mods/edit'
 import { History } from '../crusaderpope/main/portraits/modifiers'
 
 // Lines of src/crusaderpope that Skonester changed (src/crusaderpope/PATCHES.md)
@@ -18,6 +19,21 @@ describe('override.ts eolOf', () => {
     expect(eolOf('a\nb\nc\r\nd\n')).toBe('\n')
     expect(eolOf('a\r\nb\r\nc\nd\r\n')).toBe('\r\n')
     expect(eolOf('a\r\nb\n')).toBe('\r\n')
+  })
+})
+
+describe('edit.ts composeLoc', () => {
+  const loc = { lang: 'english', entry: 'brave:0 "Brave"', eol: '\n' as const, key: 'brave', file: 'x' }
+
+  it('gives a localization file without a BOM one: the game skips such a file', () => {
+    expect(composeLoc('l_english:\n old:0 "Old"\n', loc).content).toBe(
+      '\uFEFFl_english:\n old:0 "Old"\n brave:0 "Brave"\n'
+    )
+  })
+
+  it('keeps one BOM, and makes a new file with one', () => {
+    expect(composeLoc('\uFEFFl_english:\n', loc).content).toBe('\uFEFFl_english:\n brave:0 "Brave"\n')
+    expect(composeLoc(null, loc).content).toBe('\uFEFFl_english:\n brave:0 "Brave"\n')
   })
 })
 

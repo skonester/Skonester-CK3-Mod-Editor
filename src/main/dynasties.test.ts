@@ -591,7 +591,7 @@ describe('creating', () => {
       })
     ).toEqual({ ok: true })
     expect(read('common/dynasties/my_dynasties.txt')).toBe(
-      [
+      '\uFEFF' + [
         'dynn_All = {',
         '\tname = "dynn_All"',
         '\tprefix = "dynnp_of"',

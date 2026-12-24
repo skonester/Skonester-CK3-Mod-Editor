@@ -3,6 +3,8 @@
 ## Unreleased
 
 - Portraits of characters who aren't alive in 1066 show them at the start they're played at (867 or 1178) when they're grown up then. Before, they showed at their death: Lady Barbara's 867 copy looked 75. Characters alive in 1066 look as before.
+- New files the editors create (characters, dynasties, houses, cultures, religions, faiths, rites, titles, title and faith history, DNA and portrait modifiers) start with a UTF-8 BOM, as the game's own files do: in vanilla, every non-ASCII name the game reads sits in a file with one. Before, they had none. Editing a file keeps whatever it had.
+- "Copy into my mod" of a text adds the BOM a mod's localization file was missing; the game skips such a file.
 
 ## v0.3.0 — Edit anything, start at Home
 

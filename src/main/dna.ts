@@ -4,7 +4,7 @@ import { join } from 'path'
 import { getCharacter, setCharacterDna } from './characters'
 import { scanBlocks, scanScalars } from '@shared/pdx'
 import { effectiveFiles } from './refdata'
-import { listTxtFiles } from './scriptFile'
+import { listTxtFiles, NEW_FILE_BOM } from './scriptFile'
 import type { DnaPasteInfo, SaveResult } from '@shared/types'
 
 /**
@@ -139,9 +139,9 @@ function upsertBlock(path: string, key: string, renderLines: (eol: string) => st
     writeModText(path, existing.slice(0, hit.start) + block + existing.slice(hit.end))
     return
   }
-  let prefix = existing ?? ''
-  if (prefix !== '' && !prefix.endsWith('\n')) prefix += eol
-  if (prefix !== '' && !/(\r?\n){2}$/.test(prefix)) prefix += eol
+  let prefix = existing ?? NEW_FILE_BOM
+  if (existing && !prefix.endsWith('\n')) prefix += eol
+  if (existing && !/(\r?\n){2}$/.test(prefix)) prefix += eol
   writeModText(path, prefix + block + eol)
 }
 
@@ -242,7 +242,7 @@ function writeModifierEntry(
   }
 
   if (!existsSync(path)) {
-    writeModText(path, newGroupLines(groupName(new Set())).join('\n') + '\n')
+    writeModText(path, NEW_FILE_BOM + newGroupLines(groupName(new Set())).join('\n') + '\n')
     return
   }
 

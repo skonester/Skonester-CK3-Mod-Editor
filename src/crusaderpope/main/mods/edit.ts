@@ -361,7 +361,8 @@ export function composeScript(existing: string | null, c: OverrideText, provenan
 /** A replace file with the localization entry appended (a new one: UTF-8 with BOM and the `l_<lang>:` header). */
 export function composeLoc(existing: string | null, loc: NonNullable<OverrideSource['loc']>): { content: string; line: number; }
 {
-    const bom = existing === null || existing.charCodeAt(0) === 0xfeff;
+    // (always: the game reads no localization file without one)
+    const bom = true;
     let body = existing === null ? '' : existing.replace(/^﻿/, '');
     const eol = body ? eolOf(body) : loc.eol;
 
