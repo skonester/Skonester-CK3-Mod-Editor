@@ -148,6 +148,8 @@ export const CATEGORY_LABELS: Record<string, string> = {
   marriage: 'Marriage',
   crimes: 'Crimes',
   clergy: 'Clergy',
+  // (1.21: alcohol, diet, usury — they feed trade and building needs)
+  precepts: 'Precepts',
   special: 'Special',
   not_creatable: 'Not player-creatable'
 }

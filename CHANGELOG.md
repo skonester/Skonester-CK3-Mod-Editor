@@ -1,5 +1,33 @@
 # Changelog
 
+## v0.3.0 — Edit anything, start at Home
+
+The app worked well for modders who already knew where everything lived. This release makes it easier to start with, and lets you edit any part of a mod from inside the app.
+
+- A Home page is now the front door. It shows the selected mod and whether it matches the installed game, a search box, a "Make something new" menu, recent changes with Undo, and everything the mod adds or changes, grouped by what it does (story and gameplay, characters, realm, religion and culture, script, texts, graphics). Click any entry to edit it, or use the New button on its group.
+- Edit any entry, not just the ones with a form. The reader has a new Edit view for events, decisions, traits, modifiers, scripted effects, GUIs, on_actions and every other definition:
+  - Edit its in-game texts: titles, descriptions and options for events, name and description for everything else.
+  - Edit its script, checked for unbalanced braces and quotes before it's written.
+  - Remove it from the mod.
+  - Copy a game entry into your mod first, with the constants it uses.
+- Make new entries of any kind from Home: events (with their namespace and texts), decisions, interactions, on_actions, traits, modifiers. The kinds that have editors (characters, dynasties, titles, cultures, religions, faiths and rites) open in their own editor.
+- A shorter sidebar. Dynasties & houses is now a tab of Characters, and Religions, Faiths and Rites are tabs of one Religion item. Mods & playsets moved to the mod picker and Home.
+- CK3 1.21.2 "Florin" support, checked against the full vanilla data (see docs/CK3-1.21.md):
+  - Prosperity replaces Development in title history and on the map.
+  - The new Precepts doctrine category.
+  - The 25 vanilla title-history files written in Windows-1252 now open and save byte-for-byte.
+  - The game index knows the new databases: districts, holdings, title types, trade goods, roads.
+- CrusaderPope has had no release since 1.20, so Skonester now maintains its ported code itself. Every change is listed in src/crusaderpope/PATCHES.md.
+- Safety: in-place editing, map edits and the Barbershop write only into the mod the editors show. Before, a mod folder not named `mod` could let them write into another copy of the mod with the same name in the CK3 user folder.
+- An in-place script edit keeps the file's own line ends. Before, in a file mixing line ends, the whole edited block switched to Windows line ends.
+
+## v0.2.5 — Explorer
+
+- Search the whole game and the mod with Ctrl+K, or browse every type of entry with the game's own documentation. A pick opens in its editor or in the reader.
+- The reader gains a Graph view (the reference graph) and a Portrait view (what a 3D portrait is built from).
+- Filter the character list by facts at a date: alive, age, faith, culture, trait, rank, dynasty, scripted looks.
+- The Models page gets an Images half: export any texture or mesh, replace it in the mod with your own file (cropped first), or remove the mod's copy.
+
 ## v0.2.4 — CrusaderPope
 
 Brings in most of [CrusaderPope](https://github.com/xwcg/CrusaderPope) by xwcg. The app is now licensed under the GNU GPL v3.0 with the Commons Clause (see LICENSE and NOTICE.md); earlier releases keep the MIT license.

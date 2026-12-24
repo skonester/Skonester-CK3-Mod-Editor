@@ -1,8 +1,9 @@
 import { createContext, lazy, Suspense, useCallback, useContext, useState } from 'react'
 import { useNavigate } from '@tanstack/react-router'
-import { ArrowLeft, BookOpen, FileCode, Network, ScanFace } from 'lucide-react'
+import { ArrowLeft, BookOpen, FileCode, Network, Pencil, ScanFace } from 'lucide-react'
 import { toast } from 'sonner'
 import type { EntityKey } from '@crusaderpope/shared/api'
+import { useApp } from '@/AppContext'
 import { editorTarget, PORTRAIT_TYPES } from '@/lib/indexLinks'
 import { Button } from '@/components/ui/button'
 import { Label } from '@/components/ui/label'
@@ -23,14 +24,16 @@ const StoryPane = lazy(() => import('./StoryPane'))
 // cytoscape only loads with the first graph shown
 const GraphView = lazy(() => import('../explore/GraphView'))
 const PortraitReport = lazy(() => import('../explore/PortraitReport'))
+const EntryEditor = lazy(() => import('./EntryEditor'))
 
 const HIDDEN_KEY = 'reader.showHidden'
 
 /**
- * How the reader shows an entry: as plain language, as the graph of what it
- * links to and from, or (characters, DNA) what its 3D portrait is built from
+ * How the reader shows an entry: as plain language, as its texts and script
+ * to edit in the selected mod, as the graph of what it links to and from, or
+ * (characters, DNA) what its 3D portrait is built from
  */
-export type ReaderView = 'read' | 'graph' | 'portrait'
+export type ReaderView = 'read' | 'edit' | 'graph' | 'portrait'
 
 type OpenReader = (entry: EntityKey, view?: ReaderView) => void
 
@@ -64,6 +67,7 @@ export default function ReaderProvider({
   children: React.ReactNode
 }): React.JSX.Element {
   const navigate = useNavigate()
+  const { dataRevision } = useApp()
   const [stack, setStack] = useState<EntityKey[]>([])
   const [view, setView] = useState<ReaderView>('read')
   const [showHidden, setShowHidden] = useState(() => {
@@ -137,7 +141,9 @@ export default function ReaderProvider({
                     ? 'What it links to and from'
                     : shown === 'portrait'
                       ? 'What its 3D portrait is built from'
-                      : 'Read as plain language'}
+                      : shown === 'edit'
+                        ? 'Its texts and script, changed in your mod'
+                        : 'Read as plain language'}
                 </SheetDescription>
               </div>
               <Button
@@ -155,6 +161,10 @@ export default function ReaderProvider({
                 <TabsTrigger value="read">
                   <BookOpen />
                   Read
+                </TabsTrigger>
+                <TabsTrigger value="edit">
+                  <Pencil />
+                  Edit
                 </TabsTrigger>
                 <TabsTrigger value="graph">
                   <Network />
@@ -193,9 +203,12 @@ export default function ReaderProvider({
                   <GraphView key={`${entry.type}:${entry.name}`} entry={entry} onOpen={follow} />
                 ) : shown === 'portrait' ? (
                   <PortraitReport key={`${entry.type}:${entry.name}`} entry={entry} />
+                ) : shown === 'edit' ? (
+                  <EntryEditor key={`${entry.type}:${entry.name}`} entry={entry} />
                 ) : (
                   <StoryPane
-                    key={`${entry.type}:${entry.name}`}
+                    // (read again after a change to the mod: the story is of the files as they are now)
+                    key={`${entry.type}:${entry.name}:${dataRevision}`}
                     entry={entry}
                     follow={follow}
                     showHidden={showHidden}

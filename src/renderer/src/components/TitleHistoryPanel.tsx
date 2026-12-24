@@ -307,11 +307,11 @@ function EntryForm({
         'unchanged'
       )}
       {textField(
-        'Development change',
+        'Prosperity level',
         draft.changeDevelopmentLevel,
         (v) => set({ changeDevelopmentLevel: v }),
         'e.g. 3',
-        'Added to the capital county’s development at this date.'
+        'The county’s prosperity from this date — on a duchy or higher, every county below it. Written as change_prosperity_level (change_development_level before 1.21).'
       )}
 
       <div className="space-y-1.5">
@@ -348,13 +348,15 @@ function EntryForm({
         titleOptions,
         'unchanged'
       )}
-      {textField(
-        'Development level',
-        draft.developmentLevel,
-        (v) => set({ developmentLevel: v }),
-        'absolute value',
-        undefined
-      )}
+      {/* (no key of 1.21's title history: kept editable where a file still has it) */}
+      {draft.developmentLevel !== null &&
+        textField(
+          'Development level (before 1.21)',
+          draft.developmentLevel,
+          (v) => set({ developmentLevel: v }),
+          'absolute value',
+          'CK3 1.21 replaced Development with Prosperity: clear this and set the prosperity level instead.'
+        )}
       {textField(
         'Name',
         draft.name,
@@ -623,10 +625,7 @@ export default function TitleHistoryPanel({
       )
     }
     if (e.changeDevelopmentLevel !== null) {
-      const n = Number(e.changeDevelopmentLevel)
-      rows.push(
-        row('Development', `${Number.isFinite(n) && n >= 0 ? '+' : ''}${e.changeDevelopmentLevel}`)
-      )
+      rows.push(row('Prosperity', e.changeDevelopmentLevel))
     }
     if (e.developmentLevel !== null) rows.push(row('Dev. level', e.developmentLevel))
     if (e.name !== null)

@@ -28,7 +28,7 @@ const development: LayerDef = {
             let max = 0;
             ctx.tree.titles.forEach((t, i) =>
             {
-                const list = (ctx.titleHistory.entries.get(t.key) ?? []).filter((s) => s.node.k === 'change_development_level' && typeof s.node.v === 'string' && Number.isFinite(+s.node.v));
+                const list = (ctx.titleHistory.entries.get(t.key) ?? []).filter((s) => (s.node.k === 'change_development_level' || s.node.k === 'change_prosperity_level') && typeof s.node.v === 'string' && Number.isFinite(+s.node.v));
 
                 if (!list.length)
                     return;
@@ -41,7 +41,7 @@ const development: LayerDef = {
             let fallback = 0;
 
             for (const text of ctx.texts('common/defines'))
-                for (const m of text.matchAll(/^\s*DEFAULT_COUNTY_DEVELOPMENT\s*=\s*(\d+)/gm))
+                for (const m of text.matchAll(/^\s*DEFAULT_COUNTY_(?:DEVELOPMENT|PROSPERITY)\s*=\s*(\d+)/gm))
                     fallback = +m[1];
 
             return { stmts, fallback, max: Math.max(max, fallback) };
@@ -69,9 +69,9 @@ const development: LayerDef = {
         }, NaN);
         return {
             id: 'development',
-            label: 'Development',
-            title: 'The counties’ development at the date',
-            row: 'Development',
+            label: 'Prosperity',
+            title: 'The counties’ prosperity at the date (development before 1.21)',
+            row: 'Prosperity',
             historical: true,
             labels: false,
             values,

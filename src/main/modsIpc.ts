@@ -1,6 +1,18 @@
 import { ipcMain, nativeImage, shell } from 'electron'
 import { readFile } from 'fs/promises'
-import type { ModListEntry, ModsState, NewModRequest } from '../crusaderpope/shared/api'
+import type {
+  DuplicateEntryRequest,
+  LineSource,
+  ModListEntry,
+  ModsState,
+  NewEntryRequest,
+  NewModRequest,
+  OverrideRequest,
+  ScriptEditRequest
+} from '../crusaderpope/shared/api'
+import { applyOverride, planOverride } from '../crusaderpope/main/mods/edit'
+import { editLoc, editScript, statementText } from '../crusaderpope/main/mods/scriptEdit'
+import { createEntry, duplicateEntry, newEntryPlan } from '../crusaderpope/main/mods/create'
 import {
   createMod,
   deleteList,
@@ -14,7 +26,7 @@ import {
   unpackMod,
   writeList
 } from '../crusaderpope/main/mods/manager'
-import { LOADED_LIST, modsHost } from './modsHost'
+import { broadcastUndo, LOADED_LIST, modsHost } from './modsHost'
 import { loadSettings } from './settings'
 
 /**
@@ -85,6 +97,19 @@ export function registerModsIpc(): void {
   handle('mods:create', async (req: NewModRequest) => userState(await createMod(modsHost, req)))
   handle('mods:pack', (id: string, overwrite?: boolean) => packMod(modsHost, id, overwrite))
   handle('mods:unpack', (id: string) => unpackMod(modsHost, id))
+  // Editing any entry of the selected mod (the reader's Edit view, the Home
+  // page's "New …"): CrusaderPope's own writers, each one undo step — the undo
+  // list in the sidebar hears of it
+  const edit = <A extends unknown[]>(channel: string, fn: (...args: A) => Promise<unknown>): void =>
+    handle(channel, (...args: A) => fn(...args).finally(broadcastUndo))
+  handle('mods:scriptText', (at: LineSource) => statementText(modsHost, at))
+  edit('mods:editScript', (req: ScriptEditRequest) => editScript(modsHost, req))
+  edit('mods:editLoc', (key: string, text: string) => editLoc(modsHost, { key, text }))
+  handle('mods:overridePlan', (type: string, name: string) => planOverride(modsHost, type, name))
+  edit('mods:override', (req: OverrideRequest) => applyOverride(modsHost, req))
+  handle('mods:newEntryPlan', (type: string) => newEntryPlan(modsHost, type))
+  edit('mods:createEntry', (req: NewEntryRequest) => createEntry(modsHost, req))
+  edit('mods:duplicateEntry', (req: DuplicateEntryRequest) => duplicateEntry(modsHost, req))
   handle('mods:openFolder', async (id: string) => {
     const loc = await modLocation(modsHost, id)
     if (loc.folder) {

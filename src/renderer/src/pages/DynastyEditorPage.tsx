@@ -22,6 +22,7 @@ import { useDefaultLayout } from 'react-resizable-panels'
 import { toast } from 'sonner'
 import { useApp } from '../AppContext'
 import ModPicker from '../components/ModPicker'
+import EditorTabs from '../components/EditorTabs'
 import CoatOfArms from '../components/CoatOfArms'
 import DebouncedInput from '../components/DebouncedInput'
 import DynastyCreatePanel from '../components/DynastyCreatePanel'
@@ -579,9 +580,7 @@ export default function DynastyEditorPage(): React.JSX.Element {
   if (!selectedMod) {
     return (
       <div className="max-w-4xl space-y-5 p-7">
-        <header>
-          <h1 className="text-2xl font-semibold">Dynasty &amp; House Editor</h1>
-        </header>
+        <EditorTabs group="characters" />
         <ModPicker />
       </div>
     )
@@ -697,9 +696,7 @@ export default function DynastyEditorPage(): React.JSX.Element {
 
   return (
     <div className="flex h-full flex-col gap-3 p-7 pt-6">
-      <header className="flex items-center justify-between">
-        <h1 className="text-2xl font-semibold">Dynasty &amp; House Editor</h1>
-      </header>
+      <EditorTabs group="characters" />
 
       <EntryHistoryBar
         history={history}

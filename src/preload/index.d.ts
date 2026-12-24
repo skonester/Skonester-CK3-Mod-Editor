@@ -46,7 +46,21 @@ import type {
   ModListEntry,
   ModsState,
   NewModRequest,
-  WriteListResult
+  WriteListResult,
+  DuplicateEntryRequest,
+  EntityDetail,
+  EntryText,
+  LineSource,
+  NewEntryPlan,
+  NewEntryRequest,
+  NewEntryResult,
+  OverridePlan,
+  OverrideRequest,
+  OverrideResult,
+  ScriptEditRequest,
+  ScriptEditResult,
+  ScriptText,
+  ModContentType
 } from '@shared/types'
 
 export interface Ck3ToolsApi {
@@ -332,6 +346,32 @@ export interface Ck3ToolsApi {
     limit?: number,
     full?: { direction: 'incoming' | 'outgoing'; type: string }
   ) => Promise<EntityReferences | null>
+  /**
+   * Any entry the index knows, as the reader's Edit view shows it: each
+   * definition as written (`src` is where an edit goes), the event's texts …
+   * Null when the index doesn't know it.
+   */
+  getEntryDetail: (type: string, name: string) => Promise<EntityDetail | null>
+  /** The texts an entry shows in game (name, description, an event's title, texts, options) */
+  getEntryTexts: (type: string, name: string) => Promise<EntryText[] | null>
+  /** What the mod (`mod/<file>.mod`) adds, changes or removes, type by type; [] while the index isn't ready */
+  getModContents: (modId: string) => Promise<ModContentType[]>
+  /** A definition's script as written in the selected mod — the editor's starting text */
+  scriptText: (at: LineSource) => Promise<ScriptText>
+  /** Replaces (or removes) a statement of the selected mod's script: one undo step */
+  editScript: (req: ScriptEditRequest) => Promise<ScriptEditResult>
+  /** Writes a localization text into the selected mod (its own line, else an override) */
+  editLoc: (key: string, text: string) => Promise<ScriptEditResult>
+  /** What copying a game (or another mod's) entry into the selected mod would do */
+  overridePlan: (type: string, name: string) => Promise<OverridePlan>
+  /** Copies an entry into the selected mod so it can be changed there */
+  overrideEntry: (req: OverrideRequest) => Promise<OverrideResult>
+  /** Where a new entry of a type would go in the selected mod, or why it can't */
+  newEntryPlan: (type: string) => Promise<NewEntryPlan>
+  /** Writes a new entry of a type (with its name text) into the selected mod */
+  createEntry: (req: NewEntryRequest) => Promise<NewEntryResult>
+  /** Copies an entry under a new key into the selected mod */
+  duplicateEntry: (req: DuplicateEntryRequest) => Promise<NewEntryResult>
   /** The bookmarks' start dates (y.m.d), earliest first; rejects while the index isn't ready */
   getBookmarkDates: () => Promise<string[]>
   detectEditors: () => Promise<EditorInfo[]>

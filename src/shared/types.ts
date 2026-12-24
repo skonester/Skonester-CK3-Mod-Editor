@@ -1172,7 +1172,21 @@ export type {
   ModListEntry,
   ModsState,
   NewModRequest,
-  ModInfo as LoadOrderMod
+  ModInfo as LoadOrderMod,
+  DefSiteView,
+  DuplicateEntryRequest,
+  EntityDetail,
+  LineSource,
+  NewEntryPlan,
+  NewEntryRequest,
+  NewEntryResult,
+  OverridePlan,
+  OverrideRequest,
+  OverrideResult,
+  ScriptEditRequest,
+  ScriptEditResult,
+  ScriptText,
+  TypeSummary
 } from '../crusaderpope/shared/api'
 
 /** What writing a mod list back did (CrusaderPope's WriteListResult) */
@@ -1243,6 +1257,47 @@ export interface IndexRefGroup {
   /** Items in the full group; `items` may hold fewer (see the `limit` of getReferences) */
   total: number
   items: IndexRefItem[]
+}
+
+/**
+ * One text an entry shows in game — its name, its description, an event's
+ * title, descriptions and options — as a localization key and where its line
+ * is (the reader's Edit view writes it with `editLoc`).
+ */
+export interface EntryText {
+  /** What it is, in words: "Name", "Description", "Title", "Text", "Option" */
+  role: string
+  key: string
+  /** The text as written; absent when no loaded file has the key yet */
+  text?: string
+  /** Game-relative path of the file with the winning line, and its line */
+  rel?: string
+  line?: number
+  /** The mod id (`mod/<file>.mod`) that has the line; absent for the game's own */
+  mod?: string
+}
+
+/** One entry the selected mod adds, changes or removes (the Home page's "In this mod") */
+export interface ModContentEntry {
+  name: string
+  display?: string
+  /** Game-relative path of the file shown for it */
+  file?: string
+  /** Game path of its icon (served as ck3://img/<path>) */
+  icon?: string
+  state: ModTouch['state']
+}
+
+/** What the selected mod has of one index type */
+export interface ModContentType {
+  /** Index type id ("events", "decisions", "culture/cultures" …) */
+  type: string
+  label: string
+  /** The index's group of the type ("Core", "religion", "Graphics" …) */
+  group: string
+  count: number
+  /** At most a few thousand; none for localization (too many: search instead) */
+  entries: ModContentEntry[]
 }
 
 /** What the index knows about one entry: where it's defined and what links to and from it */

@@ -181,7 +181,20 @@ export interface OverrideSource
     loc?: { lang: string; entry: string; eol: '\n' | '\r\n'; key: string; file: string; };
 }
 
-export const eolOf = (s: string): '\n' | '\r\n' => (s.includes('\r\n') ? '\r\n' : '\n');
+export const eolOf = (s: string): '\n' | '\r\n' =>
+{
+    // (a file of mixed line ends writes the one most of its lines have)
+    let crlf = 0;
+    let lf = 0;
+
+    for (let i = s.indexOf('\n'); i >= 0; i = s.indexOf('\n', i + 1))
+        if (i > 0 && s.charCodeAt(i - 1) === 13)
+            crlf++;
+        else
+            lf++;
+
+    return crlf > 0 && crlf >= lf ? '\r\n' : '\n';
+};
 
 /** Top-level node at an offset (an events file's `scripted_trigger` keyword is a node of its own). */
 export function topLevelAt(ast: PNode[], off: number): PNode | undefined

@@ -1,5 +1,5 @@
 import { existsSync, readFileSync } from 'fs'
-import { writeModText } from './modWrite'
+import { writeModBytes, writeModText } from './modWrite'
 import { join, relative } from 'path'
 import { DATE_KEY } from './characters'
 import { endOfBodyIndex, makeEditor, setBlockBody, setScalar, splitComment, withEol } from '@shared/lineEditor'
@@ -37,25 +37,78 @@ const HISTORY_DIR = 'history/titles'
  */
 export const DATED_BLOCK_KEY = /^\d+(\.\d+){0,2}\.?$/
 
-/** Known scalar keys of a dated block: file spelling -> patch field. */
-const SCALAR_KEYS: [string, keyof TitleHistoryEntryPatch][] = [
-  ['holder', 'holder'],
-  ['liege', 'liege'],
-  ['de_jure_liege', 'deJureLiege'],
-  ['government', 'government'],
-  ['change_development_level', 'changeDevelopmentLevel'],
-  ['development_level', 'developmentLevel'],
-  ['name', 'name'],
-  ['reset_name', 'resetName'],
-  ['insert_title_history', 'insertTitleHistory'],
-  ['remove_succession_laws', 'removeSuccessionLaws'],
-  ['holder_ignore_head_of_faith_requirement', 'holderIgnoreHeadOfFaithRequirement']
-]
+/**
+ * A county's level at a date: 1.21 "Florin" renamed Development to Prosperity,
+ * and `change_development_level` (223 lines of 1.20's title history) became
+ * `change_prosperity_level` (the same 223 in 1.21). Like a character's
+ * faith/religion they are one field: an entry edits whichever it has, and a new
+ * line takes the spelling of the game the editor reads.
+ */
+export const PROSPERITY_KEY = 'change_prosperity_level'
+export const DEVELOPMENT_KEY = 'change_development_level'
 
-const KNOWN_SCALARS = new Set(SCALAR_KEYS.map(([key]) => key))
+/**
+ * The level key a game data folder expects — the prosperity spelling unless
+ * the folder predates 1.21 (no `common/districts`, which 1.21 brought with
+ * Prosperity). Without a game folder, the current game's.
+ */
+export function levelKeys(gameDir: string | null): [string, string] {
+  const before121 = gameDir !== null && !existsSync(join(gameDir, 'common', 'districts'))
+  return before121 ? [DEVELOPMENT_KEY, PROSPERITY_KEY] : [PROSPERITY_KEY, DEVELOPMENT_KEY]
+}
+
+/**
+ * Known scalar keys of a dated block: file spellings -> patch field. The first
+ * spelling is the one inserted; an entry that has another keeps it.
+ */
+function scalarKeys(gameDir: string | null): [string[], keyof TitleHistoryEntryPatch][] {
+  return [
+    [['holder'], 'holder'],
+    [['liege'], 'liege'],
+    [['de_jure_liege'], 'deJureLiege'],
+    [['government'], 'government'],
+    [levelKeys(gameDir), 'changeDevelopmentLevel'],
+    [['development_level'], 'developmentLevel'],
+    [['name'], 'name'],
+    [['reset_name'], 'resetName'],
+    [['insert_title_history'], 'insertTitleHistory'],
+    [['remove_succession_laws'], 'removeSuccessionLaws'],
+    [['holder_ignore_head_of_faith_requirement'], 'holderIgnoreHeadOfFaithRequirement']
+  ]
+}
+
+const KNOWN_SCALARS = new Set(scalarKeys(null).flatMap(([keys]) => keys))
 
 function historyDir(modPath: string): string {
   return join(modPath, ...HISTORY_DIR.split('/'))
+}
+
+/**
+ * A history file's text, and whether it is Latin-1: 25 of vanilla 1.21's
+ * title history files aren't UTF-8 (Windows-1252 letters in comments), and
+ * mods copy them. Read one byte per character, such a file splices and writes
+ * back byte for byte — the editor's values are ASCII.
+ */
+function readHistory(path: string): { text: string; latin1: boolean } {
+  const raw = readFileSync(path)
+  const utf8 = raw.toString('utf-8')
+  return Buffer.from(utf8, 'utf-8').equals(raw)
+    ? { text: utf8, latin1: false }
+    : { text: raw.toString('latin1'), latin1: true }
+}
+
+/** Writes a history file back in the encoding it was read in */
+function writeHistory(path: string, text: string, latin1: boolean): void {
+  if (!latin1) {
+    writeModText(path, text)
+    return
+  }
+  if (/[^\u0000-\u00ff]/.test(text)) {
+    throw new Error(
+      'This file is Windows-1252, not UTF-8: it can only take Western European letters'
+    )
+  }
+  writeModBytes(path, Buffer.from(text, 'latin1'))
 }
 
 // ---------- Reading ----------
@@ -124,7 +177,7 @@ function parseEntry(
     liege: value('liege'),
     deJureLiege: value('de_jure_liege'),
     government: value('government'),
-    changeDevelopmentLevel: value('change_development_level'),
+    changeDevelopmentLevel: value(PROSPERITY_KEY) ?? value(DEVELOPMENT_KEY),
     developmentLevel: value('development_level'),
     name: value('name'),
     resetName: value('reset_name'),
@@ -192,6 +245,7 @@ export function listTitleHistoryFiles(modPath: string): string[] {
 interface EntryLocation {
   path: string
   text: string
+  latin1: boolean
   /** The containing title block within the file */
   title: BlockSpan
   /** The dated block, offsets relative to the title block's body */
@@ -209,10 +263,7 @@ function findEntry(
   if (!isTxtRelativePath(file)) return { error: 'Invalid history file path' }
   const path = join(historyDir(modPath), file)
   if (!existsSync(path)) return { error: `File not found: ${file}` }
-  const text = readFileSync(path, 'utf-8')
-  if (text.includes('�')) {
-    return { error: `${file} isn't valid UTF-8 — edit it in a text editor instead` }
-  }
+  const { text, latin1 } = readHistory(path)
   let ordinal = 0
   for (const block of scanBlocks(text)) {
     if (norm(block.key) !== norm(titleId)) continue
@@ -224,7 +275,7 @@ function findEntry(
     let i = 0
     for (const d of scanBlocks(body)) {
       if (!DATED_BLOCK_KEY.test(d.key)) continue
-      if (i === index) return { path, text, title: block, date: d }
+      if (i === index) return { path, text, latin1, title: block, date: d }
       i++
     }
     break
@@ -247,13 +298,14 @@ export function saveTitleHistoryEntry(
   titleId: string,
   titleBlock: number,
   index: number,
-  patch: TitleHistoryEntryPatch
+  patch: TitleHistoryEntryPatch,
+  gameDir: string | null = null
 ): SaveResult {
   try {
     const date = patch.date.trim()
     const loc = findEntry(modPath, file, titleId, titleBlock, index)
     if ('error' in loc) return { ok: false, error: loc.error }
-    const { path, text, title, date: d } = loc
+    const { path, text, latin1, title, date: d } = loc
     // Real files carry date forms DATE_KEY doesn't cover (bare years); keeping
     // such a date as-is must not block edits to the block's other fields.
     if (date !== d.key && !DATE_KEY.test(date)) {
@@ -262,8 +314,8 @@ export function saveTitleHistoryEntry(
 
     const body = text.slice(title.bodyStart, title.bodyEnd).slice(d.bodyStart, d.bodyEnd)
     const ed = makeEditor(body)
-    for (const [key, field] of SCALAR_KEYS) {
-      setScalar(ed, [key], patch[field] as string | null, { ignoreCase: true })
+    for (const [keys, field] of scalarKeys(gameDir)) {
+      setScalar(ed, keys, patch[field] as string | null, { ignoreCase: true })
     }
     if (!sameLaws(entryLaws(body), patch.successionLaws)) {
       const laws = patch.successionLaws
@@ -286,7 +338,7 @@ export function saveTitleHistoryEntry(
       text.slice(keyStart + d.key.length, title.bodyStart + d.bodyStart) +
       ed.lines.join('\n') +
       text.slice(title.bodyStart + d.bodyEnd)
-    writeModText(path, updated)
+    writeHistory(path, updated, latin1)
     return { ok: true }
   } catch (err) {
     return { ok: false, error: err instanceof Error ? err.message : String(err) }
@@ -294,9 +346,9 @@ export function saveTitleHistoryEntry(
 }
 
 /** The statement lines a new entry's fields produce, unindented. */
-function entryLines(patch: TitleHistoryEntryPatch): string[] {
+function entryLines(patch: TitleHistoryEntryPatch, gameDir: string | null): string[] {
   const lines: string[] = []
-  for (const [key, field] of SCALAR_KEYS) {
+  for (const [[key], field] of scalarKeys(gameDir)) {
     const value = patch[field] as string | null
     if (value !== null && String(value).trim() !== '') lines.push(`${key} = ${String(value).trim()}`)
   }
@@ -316,7 +368,8 @@ export function addTitleHistoryEntry(
   modPath: string,
   file: string,
   titleId: string,
-  patch: TitleHistoryEntryPatch
+  patch: TitleHistoryEntryPatch,
+  gameDir: string | null = null
 ): SaveResult {
   try {
     const id = titleId.trim()
@@ -333,10 +386,9 @@ export function addTitleHistoryEntry(
     }
 
     const path = join(historyDir(modPath), file)
-    const text = existsSync(path) ? readFileSync(path, 'utf-8') : null
-    if (text !== null && text.includes('�')) {
-      return { ok: false, error: `${file} isn't valid UTF-8 — edit it in a text editor instead` }
-    }
+    const read = existsSync(path) ? readHistory(path) : null
+    const text = read?.text ?? null
+    const latin1 = read?.latin1 ?? false
     const blocks = text === null ? [] : scanBlocks(text)
     const title = [...blocks].reverse().find((b) => norm(b.key) === norm(id)) ?? null
 
@@ -344,7 +396,7 @@ export function addTitleHistoryEntry(
       appendBlock(historyDir(modPath), file, [
         `${id} = {`,
         `\t${date} = {`,
-        ...entryLines(patch).map((l) => `\t\t${l}`),
+        ...entryLines(patch, gameDir).map((l) => `\t\t${l}`),
         `\t}`,
         `}`
       ])
@@ -362,15 +414,12 @@ export function addTitleHistoryEntry(
       const content = body.trim()
       const block = [
         `${closingIndent}\t${date} = {`,
-        ...entryLines(patch).map((l) => `${closingIndent}\t\t${l}`),
+        ...entryLines(patch, gameDir).map((l) => `${closingIndent}\t\t${l}`),
         `${closingIndent}\t}`
       ]
       const newBody =
         (content === '' ? '' : ` ${content}`) + eol + block.join(eol) + eol + closingIndent
-      writeModText(
-        path,
-        text.slice(0, title.bodyStart) + newBody + text.slice(title.bodyEnd)
-    )
+      writeHistory(path, text.slice(0, title.bodyStart) + newBody + text.slice(title.bodyEnd), latin1)
       return { ok: true }
     }
 
@@ -378,13 +427,13 @@ export function addTitleHistoryEntry(
     const at = endOfBodyIndex(ed)
     const block = [
       `${ed.indent}${date} = {`,
-      ...entryLines(patch).map((l) => `${ed.indent}${ed.indent}${l}`),
+      ...entryLines(patch, gameDir).map((l) => `${ed.indent}${ed.indent}${l}`),
       `${ed.indent}}`
     ]
     ed.lines.splice(at, 0, ...withEol(ed, block, at))
     const updated =
       text.slice(0, title.bodyStart) + ed.lines.join('\n') + text.slice(title.bodyEnd)
-    writeModText(path, updated)
+    writeHistory(path, updated, latin1)
     return { ok: true }
   } catch (err) {
     return { ok: false, error: err instanceof Error ? err.message : String(err) }
@@ -405,7 +454,7 @@ export function deleteTitleHistoryEntry(
   try {
     const loc = findEntry(modPath, file, titleId, titleBlock, index)
     if ('error' in loc) return { ok: false, error: loc.error }
-    const { path, text, title, date: d } = loc
+    const { path, text, latin1, title, date: d } = loc
 
     const body = text.slice(title.bodyStart, title.bodyEnd)
     // Swallow the block's leading indentation and trailing newline so no
@@ -420,7 +469,7 @@ export function deleteTitleHistoryEntry(
       body.slice(0, from) +
       body.slice(to) +
       text.slice(title.bodyEnd)
-    writeModText(path, updated)
+    writeHistory(path, updated, latin1)
     return { ok: true }
   } catch (err) {
     return { ok: false, error: err instanceof Error ? err.message : String(err) }

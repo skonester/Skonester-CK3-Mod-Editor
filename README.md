@@ -12,10 +12,17 @@ files.
 
 ## Features
 
+- A Home page for the selected mod: whether it matches the installed game,
+  recent changes with Undo, and everything the mod adds or changes, grouped by
+  what it does. Click any entry to edit it.
+- Edit any definition, not only the ones with a form: events, decisions,
+  traits, modifiers, scripted effects, GUIs, on_actions and the rest. Edit
+  their in-game texts and script, or copy a game entry into the mod first.
+  Create new events, decisions, traits and other entries from Home.
 - Character editing, including culture, faith, rite, dynasty, house, traits,
   skills, relationships, history, and DNA workflows.
 - Dynasty and house creation and editing.
-- Culture, faith, rite, and religion editors with CK3 1.20-aware schemas.
+- Culture, faith, rite, and religion editors for CK3 1.20 and 1.21 data.
 - Title definitions and title-history editing, including relative history
   subfolders.
 - Faith-history editing with dated entries and full-script access.
@@ -72,12 +79,17 @@ Build artifacts are written to `dist/`.
 
 ## Using the application
 
-1. Start the application and open **Settings**.
-2. Select or confirm the CK3 game data directory.
-3. Add or select a local mod.
-4. Choose an editor from the sidebar.
-5. Select an existing definition or create a new one.
-6. Save changes after reviewing the displayed file and field values.
+1. Start the application. **Home** finds the game and your mod folder, or
+   sends you to **Settings** to pick them.
+2. Pick a local mod, or create one, from Home or the mod picker at the top
+   of the sidebar.
+3. Home lists everything the mod contains. Click an entry to edit its texts
+   and script, or use **Search the game** (Ctrl+K) to find any game entry and
+   copy it into the mod.
+4. Characters, titles, religion and cultures have form editors in the
+   sidebar. Dynasties and houses are a tab of Characters, and religions,
+   faiths and rites share the Religion item.
+5. Save changes after reviewing the displayed file and field values.
 
 New top-level characters, dynasties, houses, cultures, religions, rites, and
 titles are appended to the selected file. New faiths are inserted into their
@@ -108,7 +120,9 @@ write guarantees, and extension points.
 
 The editor supports both legacy CK3 definition shapes and the CK3 1.20
 standalone faith and rite databases where the selected game/mod data provides
-those schemas. It does not simulate every runtime script condition, DLC
+those schemas, and was checked against vanilla 1.21.2 "Florin" data
+(Prosperity, precepts, the new districts, holdings and trade databases; see
+[docs/CK3-1.21.md](docs/CK3-1.21.md)). It does not simulate every runtime script condition, DLC
 condition, bookmark override, or campaign state. Read
 [docs/CK3-1.20.md](docs/CK3-1.20.md) for the supported 1.20 behavior and
 known scope boundaries.

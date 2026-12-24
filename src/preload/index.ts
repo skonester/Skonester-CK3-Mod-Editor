@@ -47,7 +47,21 @@ import type {
   ModListEntry,
   ModsState,
   NewModRequest,
-  WriteListResult
+  WriteListResult,
+  DuplicateEntryRequest,
+  EntityDetail,
+  EntryText,
+  LineSource,
+  NewEntryPlan,
+  NewEntryRequest,
+  NewEntryResult,
+  OverridePlan,
+  OverrideRequest,
+  OverrideResult,
+  ScriptEditRequest,
+  ScriptEditResult,
+  ScriptText,
+  ModContentType
 } from '@shared/types'
 import type {
   IndexStatus as CpIndexStatus,
@@ -384,6 +398,27 @@ const api = {
     full?: { direction: 'incoming' | 'outgoing'; type: string }
   ): Promise<EntityReferences | null> =>
     ipcRenderer.invoke('index:references', type, name, limit, full),
+  getEntryDetail: (type: string, name: string): Promise<EntityDetail | null> =>
+    ipcRenderer.invoke('index:detail', type, name),
+  getEntryTexts: (type: string, name: string): Promise<EntryText[] | null> =>
+    ipcRenderer.invoke('index:entryTexts', type, name),
+  getModContents: (modId: string): Promise<ModContentType[]> =>
+    ipcRenderer.invoke('index:modContents', modId),
+  scriptText: (at: LineSource): Promise<ScriptText> => ipcRenderer.invoke('mods:scriptText', at),
+  editScript: (req: ScriptEditRequest): Promise<ScriptEditResult> =>
+    ipcRenderer.invoke('mods:editScript', req),
+  editLoc: (key: string, text: string): Promise<ScriptEditResult> =>
+    ipcRenderer.invoke('mods:editLoc', key, text),
+  overridePlan: (type: string, name: string): Promise<OverridePlan> =>
+    ipcRenderer.invoke('mods:overridePlan', type, name),
+  overrideEntry: (req: OverrideRequest): Promise<OverrideResult> =>
+    ipcRenderer.invoke('mods:override', req),
+  newEntryPlan: (type: string): Promise<NewEntryPlan> =>
+    ipcRenderer.invoke('mods:newEntryPlan', type),
+  createEntry: (req: NewEntryRequest): Promise<NewEntryResult> =>
+    ipcRenderer.invoke('mods:createEntry', req),
+  duplicateEntry: (req: DuplicateEntryRequest): Promise<NewEntryResult> =>
+    ipcRenderer.invoke('mods:duplicateEntry', req),
   getBookmarkDates: (): Promise<string[]> => ipcRenderer.invoke('index:bookmarkDates'),
 
   detectEditors: (): Promise<EditorInfo[]> => ipcRenderer.invoke('editor:detect'),

@@ -121,6 +121,14 @@ Mutating IPC handlers use `undoable(...)`. Mod text writes go through
 installed. Upstream map, DNA, and related operations retain their own undo
 integration.
 
+Entries without a form editor are edited in the reader's Edit view through
+CrusaderPope's in-place editing (`scriptEdit.ts`, `edit.ts`, `create.ts`),
+which writes into the active mod as its own mod list resolves it. That list
+lives in `<CK3 user folder>/mod`, while the editors use the configured mod
+folder. So every upstream write first passes the host's `wrote` hook, which
+refuses a file outside the mods the configured folder lists. That way a second
+copy of a mod with the same name is never written by mistake.
+
 Before a targeted save, readers and writers use expected paths, block
 locations, dates, or original bodies as appropriate. If a file moved or its
 content changed unexpectedly, the operation fails instead of silently writing
@@ -134,7 +142,9 @@ For a new editor:
 2. Add a main-process reader/writer and focused tests using scratch files.
 3. Register IPC handlers in `src/main/index.ts`.
 4. Add typed methods to `src/preload/index.ts` and `src/preload/index.d.ts`.
-5. Add a route and page under `src/renderer/src/`.
+5. Add a route and page under `src/renderer/src/`. Keep the sidebar short:
+   when the editor belongs with an existing one, add it as a tab in
+   `EditorTabs` rather than as a new sidebar item.
 6. Reuse existing form, history, draft, reference, and UI components.
 7. Wire the save through `undoable` and `writeModText`.
 8. Trigger or consume the normal file-change revision so open pages refresh.
@@ -143,7 +153,9 @@ For a new editor:
 For a new port from CrusaderPope, keep upstream files under
 `src/crusaderpope/` verbatim whenever possible. Adapt the surrounding
 Skonester code instead, and record unavoidable upstream changes in
-`src/crusaderpope/PATCHES.md`.
+`src/crusaderpope/PATCHES.md`. Upstream has had no release since 0.2.0
+(CK3 1.20), so updates for newer game versions are made in place there,
+each one logged in `PATCHES.md`.
 
 ## Build structure
 
