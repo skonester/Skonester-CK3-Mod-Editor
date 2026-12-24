@@ -18,6 +18,12 @@ import { createHash } from 'node:crypto'
 import { availableParallelism } from 'node:os'
 import { dirname, join } from 'node:path'
 import { GameIndex, type Entity } from '../crusaderpope/main/indexer/gameIndex'
+import {
+  descriptionCandidates,
+  displayNameCandidates,
+  T_EVENT,
+  T_LOC
+} from '../crusaderpope/main/indexer/schema'
 import { cacheParts, readIndexCache } from '../crusaderpope/main/indexer/cache'
 import { GameFiles } from '../crusaderpope/main/mods/gamefiles'
 import { PortraitBuilder } from '../crusaderpope/main/portraits/portrait'
@@ -42,13 +48,16 @@ import type {
   GraphOptions,
   IndexStatus,
   ModInfo as IndexMod,
+  ModTouch,
   PortraitRequest,
   RefGroup,
   ShaderRequest
 } from '../crusaderpope/shared/api'
 import type {
   EntityReferences,
+  EntryText,
   IndexDef,
+  ModContentType,
   IndexRefGroup,
   IndexRefItem,
   IndexSite
@@ -410,6 +419,131 @@ function references(
 const entity = (type: string, name: string): Entity | undefined => index?.get(type, name)
 
 /**
+ * What the mod `modId` (`mod/<file>.mod`) adds, changes or removes, type by
+ * type — the Home page's map of the mod. Flags and variables are left out
+ * (script merely using a name), localization is only counted.
+ */
+function modContents(modId: string, max = 3000): ModContentType[] {
+  const idx = index
+  if (!idx) return []
+  const id = modId.toLowerCase()
+  const ours = (t: ModTouch | undefined): t is ModTouch =>
+    !!t && !t.uses && t.mods.some((m) => m.toLowerCase() === id)
+  const out: ModContentType[] = []
+  for (const t of idx.types()) {
+    if (!t.modCount || t.id === 'flag' || t.id === 'variable') continue
+    if (t.id === T_LOC) {
+      let count = 0
+      for (const name of idx.names(T_LOC)) {
+        const e = idx.get(T_LOC, name)
+        if (e && ours(idx.modTouch(e))) count++
+      }
+      if (count) out.push({ type: t.id, label: t.label, group: t.group, count, entries: [] })
+      continue
+    }
+    const items = idx.list(t.id).filter((i) => ours(i.mod))
+    if (!items.length) continue
+    out.push({
+      type: t.id,
+      label: t.label,
+      group: t.group,
+      count: items.length,
+      entries: items.slice(0, max).map((i) => ({
+        name: i.name,
+        display: i.display,
+        file: i.file,
+        icon: i.icon,
+        state: i.mod!.state
+      }))
+    })
+  }
+  return out
+}
+
+/** Types whose entries have no text in game (upstream's create.ts NAMELESS, and more) */
+const TEXTLESS = new Set([
+  'scripted_effects',
+  'scripted_triggers',
+  'script_values',
+  'scripted_modifiers',
+  'scripted_lists',
+  'on_action',
+  'flag',
+  'variable',
+  'images',
+  'models'
+])
+
+/** Per index: whether a type's entries are named in game (see `typeIsNamed`) */
+const namedTypes = new WeakMap<GameIndex, Map<string, boolean>>()
+
+/**
+ * Whether the game names entries of a type: most of them have a text under a
+ * key their name is read from. In vanilla 1.21.2 the named databases (traits,
+ * decisions, modifiers, buildings, laws …) are at 67–100%, script-only ones
+ * (scripted GUIs, DNA, customizable localization …) at 0–51% — a GUI that
+ * happens to share a key with a text doesn't make the type named. Offering an
+ * empty "Name" field there would only invite a text nothing shows.
+ */
+function typeIsNamed(idx: GameIndex, type: string): boolean {
+  let known = namedTypes.get(idx)
+  if (!known) namedTypes.set(idx, (known = new Map()))
+  let named = known.get(type)
+  if (named === undefined) {
+    const names = idx.names(type)
+    const withText = names.filter((n) => displayNameCandidates(type, n).some((k) => idx.locEntry(k)?.text !== undefined))
+    named = names.length > 0 && withText.length >= names.length * 0.6
+    known.set(type, named)
+  }
+  return named
+}
+
+/**
+ * The texts an entry shows in game, each a localization key with its line:
+ * an event's title, descriptions and option names; anything else's name and
+ * description — the first key the game would read that some file has, else
+ * the key a new text would be written under. Null when the index doesn't know
+ * the entry.
+ */
+function entryTexts(type: string, name: string): EntryText[] | null {
+  const idx = index
+  if (!idx || !idx.get(type, name)) return null
+  const text = (role: string, key: string): EntryText => {
+    const e = idx.locEntry(key)
+    return { role, key, ...(e ? { text: e.text, rel: e.rel, line: e.line, mod: e.mod } : {}) }
+  }
+  if (type === T_EVENT) {
+    const ev = idx.detail(type, name)?.event
+    if (!ev) return []
+    const seen = new Set<string>()
+    const out: EntryText[] = []
+    const add = (role: string, key: string): void => {
+      // (a desc can be a [scope]-built text or a triggered_desc: only plain keys are texts)
+      if (!/^[\w.:-]+$/.test(key) || seen.has(key)) return
+      seen.add(key)
+      out.push(text(role, key))
+    }
+    for (const t of ev.titles) add('Title', t.key)
+    for (const d of ev.descs) add('Text', d.key)
+    for (const o of ev.options) for (const n of o.names) add('Option', n.key)
+    return out
+  }
+  // (a localization key is its own text)
+  if (type === T_LOC) return [text('Text', name)]
+  if (TEXTLESS.has(type)) return []
+  // (a text no file has yet is offered only for a type the game names at all)
+  const named = typeIsNamed(idx, type)
+  const pick = (role: string, keys: string[]): EntryText | null => {
+    const found = keys.find((k) => idx.locEntry(k)?.text !== undefined)
+    return found ? text(role, found) : named && keys[0] ? { role, key: keys[0] } : null
+  }
+  return [
+    pick('Name', displayNameCandidates(type, name)),
+    pick('Description', descriptionCandidates(type, name))
+  ].filter((t): t is EntryText => t !== null)
+}
+
+/**
  * The bookmarks' start dates, earliest first — what the game and the loaded
  * mods offer to start at (as the map reads them). The first is the date the
  * views default to.
@@ -436,6 +570,8 @@ const handlers: Record<string, (...args: never[]) => unknown> = {
     limit?: number,
     full?: { direction: 'incoming' | 'outgoing'; type: string }
   ) => references(type, name, limit, full),
+  entryTexts: (type: string, name: string) => entryTexts(type, name),
+  modContents: (modId: string) => modContents(modId),
 
   // CrusaderPope's own queries (its indexWorker.ts), for its 3D and map code —
   // and for its mod editing (Barbershop, map edits): definitions as written, where

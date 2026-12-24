@@ -2,13 +2,13 @@ import { useState } from 'react'
 import { toast } from 'sonner'
 import { Link, Outlet, useLocation } from '@tanstack/react-router'
 import {
-  BookOpen,
   Box,
   Castle,
   ChevronsUpDown,
   Church,
   Crown,
   DatabaseZap,
+  House,
   Landmark,
   Layers,
   Map as MapIcon,
@@ -16,7 +16,6 @@ import {
   PanelLeft,
   Search,
   Settings,
-  Shield,
   Undo2
 } from 'lucide-react'
 import { useApp } from './AppContext'
@@ -57,22 +56,31 @@ import { Spinner } from '@/components/ui/spinner'
 import { TooltipProvider } from '@/components/ui/tooltip'
 import { cn } from '@/lib/utils'
 
-const TOOLS = [
-  { to: '/characters', label: 'Character Editor', icon: Crown },
-  { to: '/dynasties', label: 'Dynasty & House Editor', icon: Shield },
-  { to: '/titles', label: 'Title Editor', icon: Castle },
-  { to: '/faiths', label: 'Faith Editor', icon: Church },
-  { to: '/rites', label: 'Rite Editor', icon: Church },
-  { to: '/religions', label: 'Religion Editor', icon: BookOpen },
-  { to: '/cultures', label: 'Culture Editor', icon: Landmark }
-] as const
+interface Tool {
+  to: string
+  label: string
+  icon: typeof Crown
+  /** Pages that are tabs of the tool (EditorTabs): it shows as active on any of them */
+  also?: readonly string[]
+}
+
+/**
+ * The editors with forms of their own. Everything else a mod has — events,
+ * decisions, traits, script — is edited from Home or Search (the reader's
+ * Edit view), so it needs no tool here.
+ */
+const TOOLS: readonly Tool[] = [
+  { to: '/characters', label: 'Characters', icon: Crown, also: ['/dynasties'] },
+  { to: '/titles', label: 'Titles', icon: Castle },
+  { to: '/faiths', label: 'Religion', icon: Church, also: ['/religions', '/rites'] },
+  { to: '/cultures', label: 'Cultures', icon: Landmark }
+]
 
 /** Views of the whole game plus the mod, from the game index (ported from CrusaderPope) */
-const EXPLORE = [
+const EXPLORE: readonly Tool[] = [
   { to: '/map', label: 'Map', icon: MapIcon },
-  { to: '/models', label: 'Models & Images', icon: Box },
-  { to: '/mods', label: 'Mods', icon: Layers }
-] as const
+  { to: '/models', label: 'Models & Images', icon: Box }
+]
 
 /**
  * The game index's progress, at the foot of the sidebar while it builds or
@@ -227,6 +235,15 @@ export default function RootLayout(): React.JSX.Element {
                           <Button variant="outline" size="sm" onClick={refreshMods}>
                             Refresh
                           </Button>
+                          {configured && (
+                            <Button asChild variant="outline" size="sm">
+                              {/* (playsets, load order, new mods, packing: the Mods page) */}
+                              <Link to="/mods" onClick={() => setModDialogOpen(false)}>
+                                <Layers />
+                                Mods & playsets…
+                              </Link>
+                            </Button>
+                          )}
                         </DialogFooter>
                       </DialogContent>
                     </Dialog>
@@ -235,6 +252,24 @@ export default function RootLayout(): React.JSX.Element {
                 </SidebarMenu>
               </SidebarHeader>
               <SidebarContent>
+                <SidebarGroup>
+                  <SidebarGroupContent>
+                    <SidebarMenu>
+                      <SidebarMenuItem>
+                        <SidebarMenuButton
+                          asChild
+                          isActive={pathname === '/'}
+                          tooltip="Home: your mod and what's in it"
+                        >
+                          <Link to="/">
+                            <House />
+                            <span>Home</span>
+                          </Link>
+                        </SidebarMenuButton>
+                      </SidebarMenuItem>
+                    </SidebarMenu>
+                  </SidebarGroupContent>
+                </SidebarGroup>
                 {(
                   [
                     ['Editors', TOOLS],
@@ -250,7 +285,7 @@ export default function RootLayout(): React.JSX.Element {
                             {configured ? (
                               <SidebarMenuButton
                                 asChild
-                                isActive={pathname === tool.to}
+                                isActive={pathname === tool.to || !!tool.also?.includes(pathname)}
                                 tooltip={tool.label}
                               >
                                 {/* search={{}} so a tool link always lands on its list, never

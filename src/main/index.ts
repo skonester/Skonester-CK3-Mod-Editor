@@ -141,7 +141,12 @@ const GAME_INDEX_QUERIES = [
   'graph',
   'characterFilter',
   'characterFacets',
-  'bookmarkDates'
+  'bookmarkDates',
+  // the reader's Edit view: an entry's definitions as written, its texts, a key's line
+  'detail',
+  'entryTexts',
+  'modContents',
+  'locEntry'
 ]
 /** …and the map's, which build into the map cache folder main owns */
 const MAP_QUERIES = ['mapInfo', 'mapStatic', 'mapDated', 'mapTerrain', 'mapOverlays']
@@ -398,14 +403,14 @@ function registerIpc(): void {
       patch: TitleHistoryEntryPatch
     ) =>
       undoable(`Saved title history entry ${titleId}`, () =>
-        saveTitleHistoryEntry(modPath, file, titleId, titleBlock, index, patch)
+        saveTitleHistoryEntry(modPath, file, titleId, titleBlock, index, patch, loadSettings().gameDir)
       )
   )
   ipcMain.handle(
     'ck3:addTitleHistoryEntry',
     (_e, modPath: string, file: string, titleId: string, patch: TitleHistoryEntryPatch) =>
       undoable(`Added title history entry ${titleId}`, () =>
-        addTitleHistoryEntry(modPath, file, titleId, patch)
+        addTitleHistoryEntry(modPath, file, titleId, patch, loadSettings().gameDir)
       )
   )
   ipcMain.handle(

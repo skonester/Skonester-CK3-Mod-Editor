@@ -301,7 +301,13 @@ export const CONTEXT_ONLY_TYPES = new Set([
     'game_rules',
     'law_groups',
     'domiciles/buildings',
-    'domiciles/types'
+    'domiciles/types',
+    // (1.21: graphics and patterns named after the holdings, goods and roads they dress)
+    'holding_sprawl_graphics',
+    'holding_sprawl_patterns',
+    'trade_goods_graphics',
+    'roads/road_modifiers',
+    'trade/county_potential_trade_goods'
 ]);
 
 /** Types that can be used as a *key* (called like a function). */
@@ -429,7 +435,19 @@ export const CONTEXT_RULES: Record<string, string[]> = {
     ethnicities: ['ethnicities'],
     court_type: ['court_types'],
     vassal_stance: ['vassal_stances'],
-    has_vassal_stance: ['vassal_stances']
+    has_vassal_stance: ['vassal_stances'],
+    // (1.21: holdings list districts, districts hold buildings; trade goods, markets and tolls)
+    holding: ['holdings'],
+    has_holding_type: ['holdings'],
+    set_holding_type: ['holdings'],
+    can_hold_holding_type: ['holdings'],
+    primary_district: ['districts'],
+    unlocked_by: ['buildings', 'districts'],
+    'district.type': ['districts'],
+    province_has_district: ['districts'],
+    county_has_district: ['districts'],
+    trade_good: ['trade/trade_good_types'],
+    has_potential_for_trade_good: ['trade/trade_good_types']
 };
 
 /** How script names an entry of a type (`trait:brave`): the first prefix of PREFIX_TYPES leading to it. */
@@ -492,7 +510,18 @@ export const PREFIX_TYPES: Record<string, string[]> = {
     game_concept: ['game_concepts'],
     story_type: ['story_cycles'],
     dynasty_perk: ['dynasty_perks'],
-    legacy_track: ['dynasty_legacies']
+    legacy_track: ['dynasty_legacies'],
+    // (1.21 "Florin": the game's event_targets.log database links added with districts, trade and title types)
+    district_type: ['districts'],
+    holding_type: ['holdings'],
+    title_type: ['title_types'],
+    trade_good_type: ['trade/trade_good_types'],
+    trade_good_category: ['trade/trade_good_categories'],
+    toll_level: ['trade/trade_market_toll_levels'],
+    rite_type: ['religion/rite_types'],
+    holy_site_type: ['religion/holy_site_types'],
+    casus_belli_type: ['casus_belli_types'],
+    men_at_arms: ['men_at_arms_types']
 };
 
 export const VARIABLE_PREFIXES = new Set(['var', 'local_var', 'global_var', 'dead_var']);

@@ -1393,6 +1393,39 @@ const mock: Ck3ToolsApi = {
   getGameIndexStatus: async () => ({ state: 'idle' }),
   onGameIndexStatus: () => () => {},
   getReferences: async () => null,
+  // (no game index in the browser preview: nothing to read or edit)
+  getEntryDetail: async () => null,
+  getEntryTexts: async () => null,
+  getModContents: async () => [],
+  scriptText: async () => ({ text: '', indent: '\t', problem: 'No game index in the preview' }),
+  editScript: async () => {
+    throw new Error('No game index in the preview')
+  },
+  editLoc: async () => {
+    throw new Error('No game index in the preview')
+  },
+  overridePlan: async () => ({
+    problem: 'No game index in the preview',
+    merging: false,
+    loc: false,
+    copy: { notes: [] },
+    file: { notes: [] }
+  }),
+  overrideEntry: async () => {
+    throw new Error('No game index in the preview')
+  },
+  newEntryPlan: async (type: string) => ({
+    type,
+    label: type,
+    problem: 'No game index in the preview',
+    name: false
+  }),
+  createEntry: async () => {
+    throw new Error('No game index in the preview')
+  },
+  duplicateEntry: async () => {
+    throw new Error('No game index in the preview')
+  },
   getBookmarkDates: async () => [],
   detectEditors: async () => [
     { name: 'Notepad', path: 'C:\\Windows\\notepad.exe' },

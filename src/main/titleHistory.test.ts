@@ -483,3 +483,65 @@ describe('deleteTitleHistoryEntry', () => {
     })
   })
 })
+
+describe('1.21 Prosperity and Windows-1252 files', () => {
+  it('reads change_prosperity_level as the level and writes it into new lines', () => {
+    writeFixture(
+      modPath,
+      'history/titles/florin.txt',
+      ['e_andong = {', '\t867.1.1 = { change_prosperity_level = 0 }', '}', ''].join('\n')
+    )
+    expect(history('e_andong')[0]).toMatchObject({ changeDevelopmentLevel: '0' })
+    const patch = emptyPatch('1066.1.1')
+    patch.changeDevelopmentLevel = '4'
+    expect(addTitleHistoryEntry(modPath, 'florin.txt', 'e_andong', patch)).toEqual({ ok: true })
+    const text = readFileSync(join(modPath, 'history', 'titles', 'florin.txt'), 'utf-8')
+    expect(text).toContain('\t1066.1.1 = {\n\t\tchange_prosperity_level = 4\n\t}')
+    expect(text).not.toContain('change_development_level')
+  })
+
+  it('keeps the 1.20 spelling for a pre-1.21 game folder and edits whichever a line has', () => {
+    // (the fixture game folder has no common/districts: a 1.20 game)
+    const patch = emptyPatch('3500.1.1')
+    patch.changeDevelopmentLevel = '7'
+    expect(addTitleHistoryEntry(modPath, 'k_hellas.txt', 'k_hellas', patch, gameDir)).toEqual({
+      ok: true
+    })
+    expect(read()).toContain('change_development_level = 7')
+    // On a 1.21 game an existing development line is still edited in place
+    mkdirSync(join(gameDir, 'common', 'districts'), { recursive: true })
+    const entry = history('k_hellas').find((e) => e.date === '3400.1.1')!
+    expect(
+      saveTitleHistoryEntry(modPath, entry.file, 'k_hellas', entry.titleBlock, entry.index, {
+        ...patchOf(entry),
+        changeDevelopmentLevel: '6'
+      }, gameDir)
+    ).toEqual({ ok: true })
+    expect(read()).toContain('\t\tchange_development_level = 6')
+    expect(read()).not.toContain('change_prosperity_level')
+  })
+
+  it('edits a Windows-1252 file byte for byte instead of refusing it', () => {
+    const file = join(modPath, 'history', 'titles', 'k_scotland.txt')
+    const bytes = Buffer.concat([
+      Buffer.from('# Dúnadd\nk_scotland = {\n\t1000.1.1 = { holder = 1 } # M', 'latin1'),
+      Buffer.from([0xe9]), // é in Windows-1252
+      Buffer.from('l Coluim\n}\n', 'latin1')
+    ])
+    writeFileSync(file, bytes)
+    const [entry] = history('k_scotland')
+    expect(
+      saveTitleHistoryEntry(modPath, 'k_scotland.txt', 'k_scotland', 0, 0, patchOf(entry))
+    ).toEqual({ ok: true })
+    expect(readFileSync(file).equals(bytes)).toBe(true)
+    expect(
+      saveTitleHistoryEntry(modPath, 'k_scotland.txt', 'k_scotland', 0, 0, {
+        ...patchOf(entry),
+        holder: '2'
+      })
+    ).toEqual({ ok: true })
+    const after = readFileSync(file)
+    expect(after.toString('latin1')).toContain('{ holder = 2 } # M\u00e9l Coluim')
+    expect(after.length).toBe(bytes.length)
+  })
+})

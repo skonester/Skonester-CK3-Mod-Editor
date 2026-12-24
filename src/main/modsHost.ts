@@ -1,5 +1,5 @@
 import { app, BrowserWindow } from 'electron'
-import { basename, dirname } from 'path'
+import { basename, dirname, join } from 'path'
 import type { ModsHost } from '../crusaderpope/main/mods/manager'
 import {
   change,
@@ -15,7 +15,7 @@ import type { Settings as CpSettings, UndoResult } from '../crusaderpope/shared/
 import type { AppSettings } from '@shared/types'
 import { loadSettings, saveSettings } from './settings'
 import { listMods } from './ck3'
-import { setModWriteRecorder } from './modWrite'
+import { setModWriteRecorder, strayFiles } from './modWrite'
 
 /**
  * CrusaderPope's view of this app (its ModsHost): its settings derived from
@@ -120,13 +120,33 @@ export const modsHost: ModsHost = {
   documents: () => app.getPath('documents'),
   reindex: () => hooks.reindex(),
   query: (method, ...params) => hooks.query(method, ...params),
-  // (the mod folder's watcher takes every write in; nothing to tell it beforehand)
-  wrote: () => {},
+  // (the mod folder's watcher takes every write in; what it is told beforehand is
+  // only checked: see `checkWritable`)
+  wrote: (files) => checkWritable(files),
   refreshFiles: async (files) => {
     await hooks.refreshFiles(files)
     broadcastModFiles(files)
   },
   dataDir: () => app.getPath('userData')
+}
+
+/**
+ * CrusaderPope finds mods in `<user folder>/mod`, the editors in our mod folder:
+ * when those are different folders (a mod folder not named `mod`), its active
+ * mod — the same `.mod` file name — can be another copy of the mod than the one
+ * the editors show. Every write of its (edit.ts `write`, an undo) announces its
+ * files through `wrote` first, so one outside the mods our mod folder lists is
+ * stopped there, before anything is written.
+ */
+function checkWritable(files: string[]): void {
+  const s = loadSettings()
+  const roots = s.modDir ? listMods(s.modDir).map((m) => m.path ?? '') : []
+  const stray = strayFiles(files, roots)
+  if (stray.length === 0) return
+  throw new Error(
+    `Not written: ${stray[0]} is in none of the mods of your mod folder (${s.modDir ?? 'not set'}). ` +
+      `In-place editing, map edits and the Barbershop find mods in ${join(cpSettings(s).userDir ?? '', 'mod')} — choose that folder as the mod folder in Settings.`
+  )
 }
 
 // Every editor's write (modWrite.ts) is recorded for undo: part of the running

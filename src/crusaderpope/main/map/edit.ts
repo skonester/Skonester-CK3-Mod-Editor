@@ -35,7 +35,7 @@ const HISTORY: Record<string, { dir: string; keys: string[]; what: string; value
     holding: { dir: 'history/provinces', keys: ['holding'], what: 'holding', value: VALUE },
     holder: { dir: 'history/titles', keys: ['holder'], what: 'holder', value: VALUE },
     liege: { dir: 'history/titles', keys: ['liege'], what: 'liege', value: VALUE },
-    development: { dir: 'history/titles', keys: ['change_development_level'], what: 'development', value: /^\d{1,3}$/, latest: true }
+    development: { dir: 'history/titles', keys: ['change_prosperity_level', 'change_development_level'], what: 'prosperity', value: /^\d{1,3}$/, latest: true }
 };
 
 // ---------------------------------------------------------------------------

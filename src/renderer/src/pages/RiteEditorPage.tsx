@@ -6,6 +6,7 @@ import { entryKey } from '@shared/entries'
 import { useApp } from '../AppContext'
 import { useEntryHistory } from '../hooks/useEntryHistory'
 import ModPicker from '../components/ModPicker'
+import EditorTabs from '../components/EditorTabs'
 import EntryHistoryBar from '../components/EntryHistoryBar'
 import FavoriteToggle from '../components/FavoriteToggle'
 import ReferenceDisplay from '../components/ReferenceDisplay'
@@ -95,12 +96,9 @@ export default function RiteEditorPage(): React.JSX.Element {
 
   return (
     <div className="flex h-full min-h-0 flex-col gap-4 p-6">
-      <div className="flex items-center justify-between gap-4">
-        <h1 className="text-2xl font-semibold">Rite Editor</h1>
-        <ModPicker />
-      </div>
+      <EditorTabs group="religion" />
       {!modPath ? (
-        <p className="text-muted-foreground">Select a mod to view and edit rites.</p>
+        <ModPicker />
       ) : (
         <>
           {error && (

@@ -194,6 +194,8 @@ const RESOURCES: Record<string, [string, 'good' | 'bad', string]> = {
     change_county_control: ['County control', 'good', 'modifier'],
     change_development_progress: ['Development progress', 'good', 'modifier'],
     change_development_level: ['Development', 'good', 'modifier'],
+    change_prosperity_progress: ['Prosperity progress', 'good', 'modifier'],
+    change_prosperity_level: ['Prosperity', 'good', 'modifier'],
     add_diplomacy_skill: ['Diplomacy', 'good', 'skill'],
     add_martial_skill: ['Martial', 'good', 'skill'],
     add_stewardship_skill: ['Stewardship', 'good', 'skill'],

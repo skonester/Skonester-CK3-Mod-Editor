@@ -2,10 +2,10 @@ import {
   createHashHistory,
   createRootRoute,
   createRoute,
-  createRouter,
-  redirect
+  createRouter
 } from '@tanstack/react-router'
 import RootLayout from './RootLayout'
+import HomePage from './pages/HomePage'
 import SettingsPage from './pages/SettingsPage'
 import CharacterEditorPage from './pages/CharacterEditorPage'
 import CultureEditorPage from './pages/CultureEditorPage'
@@ -119,12 +119,11 @@ const rootRoute = createRootRoute({
   component: RootLayout
 })
 
+/** Home: setting up, picking a mod, then that mod's contents and what to do next */
 const indexRoute = createRoute({
   getParentRoute: () => rootRoute,
   path: '/',
-  beforeLoad: () => {
-    throw redirect({ to: '/settings' })
-  }
+  component: HomePage
 })
 
 const settingsRoute = createRoute({
