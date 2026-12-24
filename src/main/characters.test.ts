@@ -902,7 +902,7 @@ describe('createCharacter', () => {
     expect(createCharacter(modPath, 'created.txt', detail)).toEqual({ ok: true })
     const text = readFileSync(join(modPath, 'history', 'characters', 'created.txt'), 'utf-8')
     expect(text).toBe(
-      [
+      '\uFEFF' + [
         '9001 = {',
         '\tname = "Nikephoros"',
         '\tfemale = yes',

@@ -589,7 +589,7 @@ describe('createTitle', () => {
     def.flags.require_landless = 'yes'
     expect(createTitle(modPath, def)).toEqual({ ok: true })
     expect(read('new_titles.txt')).toBe(
-      [
+      '\uFEFF' + [
         'd_oracle = {',
         '\tcolor = { 17 34 51 }',
         '\tcapital = c_athens',

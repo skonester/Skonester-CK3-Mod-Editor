@@ -435,7 +435,7 @@ describe('createReligion', () => {
   it('appends a new block with an empty faiths list to a fresh file', () => {
     expect(createReligion(modPath, 'HAAO_new.txt', def())).toEqual({ ok: true })
     expect(readFileSync(path, 'utf-8')).toBe(
-      [
+      '\uFEFF' + [
         'illyrian_religion = {',
         '\tfamily = rf_pagan',
         '\tgraphical_faith = pagan_gfx',

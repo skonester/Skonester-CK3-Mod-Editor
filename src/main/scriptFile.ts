@@ -40,9 +40,17 @@ export function isTxtRelativePath(file: string): boolean {
 }
 
 /**
+ * What a new script file starts with: the UTF-8 byte order mark. Vanilla's
+ * script files carry one (every events file, 87% of common/), and every value
+ * the game reads with a non-ASCII letter sits in a file that has one.
+ */
+export const NEW_FILE_BOM = '\uFEFF'
+
+/**
  * Append a block to `dir/file`, creating the file (and its directory) when
- * missing. Existing content is preserved byte-for-byte and the block is
- * separated from it by a blank line, in the file's own line-ending style.
+ * missing — a new file starts with a BOM. Existing content is preserved
+ * byte-for-byte (BOM or not) and the block is separated from it by a blank
+ * line, in the file's own line-ending style.
  */
 export function appendBlock(dir: string, file: string, lines: string[]): void {
   const path = join(dir, file)
@@ -51,6 +59,9 @@ export function appendBlock(dir: string, file: string, lines: string[]): void {
   let prefix = existing ?? ''
   if (prefix !== '' && !prefix.endsWith('\n')) prefix += eol
   if (prefix !== '' && !/(\r?\n){2}$/.test(prefix)) prefix += eol
-  if (existing === null) mkdirSync(dirname(path), { recursive: true })
+  if (existing === null) {
+    mkdirSync(dirname(path), { recursive: true })
+    prefix = NEW_FILE_BOM
+  }
   writeModText(path, prefix + lines.join(eol) + eol)
 }
