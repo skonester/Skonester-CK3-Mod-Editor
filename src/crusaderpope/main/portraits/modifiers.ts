@@ -153,10 +153,32 @@ export class History
     private children: Map<string, string[]> | null = null;
     private faiths: Map<string, { religion: string; doctrines: Set<string>; }> | null = null;
     private cultures = new Map<string, CultureInfo | null>();
+    private starts: number[] | null = null;
 
     constructor(idx: GameIndex)
     {
         this.idx = idx;
+    }
+
+    /** Start dates of the bookmarks the game and the mods offer (common/bookmarks/bookmarks), earliest first. */
+    private bookmarkStarts(): number[]
+    {
+        if (this.starts)
+            return this.starts;
+
+        const dates = new Set<number>();
+
+        for (const name of this.idx.names('bookmarks/bookmarks'))
+        {
+            const e = this.idx.get('bookmarks/bookmarks', name);
+            const d = e && this.idx.defNode(e);
+            const n = d ? dateNum(scalar(field(kids(d.node), 'start_date'))) : undefined;
+
+            if (n !== undefined)
+                dates.add(n);
+        }
+
+        return this.starts = [...dates].sort((a, b) => a - b);
     }
 
     private titleTimelines(): Map<string, { date: number; holder?: string; liege?: string; }[]>
@@ -294,8 +316,8 @@ export class History
     }
 
     /**
-     * Facts about a historical character at a date: by default the 1066 bookmark, their death if earlier, or age 30
-     * when born later.
+     * Facts about a historical character at a date: by default the 1066 bookmark; when they are not alive then, the
+     * bookmark nearest it that they are grown up at (16); else their death if earlier, or age 30 when born later.
      */
     facts(id: string, date?: number): CharacterFacts | null
     {
@@ -327,6 +349,14 @@ export class History
             .sort((a, b) => a.date - b.date);
         const birth = dated.find((x) => kids(x.c).some((y) => y.k === 'birth'))?.date;
         const death = dated.find((x) => kids(x.c).some((y) => y.k === 'death'))?.date;
+
+        // (a character made for another bookmark — born 847 for 867, dead by 922 — shows as played there, not at
+        // their death)
+        const grownUp = (at: number): boolean => birth !== undefined && at - birth >= 160000 && (death === undefined || at <= death);
+        const alive1066 = (birth === undefined || birth <= BOOKMARK_DATE) && (death === undefined || death >= BOOKMARK_DATE);
+
+        if (date === undefined && !alive1066)
+            date = this.bookmarkStarts().filter(grownUp).sort((a, b) => Math.abs(a - BOOKMARK_DATE) - Math.abs(b - BOOKMARK_DATE))[0];
 
         if (date === undefined)
         {

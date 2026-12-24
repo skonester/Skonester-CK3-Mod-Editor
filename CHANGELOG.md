@@ -1,5 +1,9 @@
 # Changelog
 
+## Unreleased
+
+- Portraits of characters who aren't alive in 1066 show them at the start they're played at (867 or 1178) when they're grown up then. Before, they showed at their death: Lady Barbara's 867 copy looked 75. Characters alive in 1066 look as before.
+
 ## v0.3.0 — Edit anything, start at Home
 
 The app worked well for modders who already knew where everything lived. This release makes it easier to start with, and lets you edit any part of a mod from inside the app.
