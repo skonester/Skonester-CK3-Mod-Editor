@@ -1,18 +1,21 @@
 # Notices
 
-## License change
+## Licensing
 
-Up to v0.2.3, Skonester CK3 Mod Editor was released under the MIT license. From the
-version that first includes CrusaderPope code, it is licensed under the **GNU General
-Public License v3.0 with the Commons Clause** — see [LICENSE](LICENSE). Releases made
-before that keep the license they were published under.
+The original Skonester CK3 Mod Editor code is licensed under the **GNU General Public
+License v3.0**; the canonical license text is in [LICENSE](LICENSE). Releases up to
+v0.2.3 were published under the MIT license and retain the license they were released
+with.
 
 ## CrusaderPope
 
 This app includes code from **CrusaderPope**, an explorer and mod editor for Crusader
 Kings III by xwcg — <https://github.com/xwcg/CrusaderPope> — licensed under the GNU
-General Public License v3.0 with the Commons Clause. Its license is kept verbatim in
-[src/crusaderpope/LICENSE](src/crusaderpope/LICENSE).
+General Public License v3.0 with the Commons Clause. Its upstream license, including
+the Commons Clause condition, is kept verbatim in
+[src/crusaderpope/LICENSE](src/crusaderpope/LICENSE). That condition is part of the
+upstream terms for the CrusaderPope code; it is not included in the root GPL license
+text.
 
 The included code lives under [src/crusaderpope/](src/crusaderpope/), mirroring
 CrusaderPope's own `src/` layout, unmodified from upstream (CrusaderPope 0.2.0) except

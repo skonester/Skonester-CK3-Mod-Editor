@@ -143,8 +143,8 @@ is not affiliated with or endorsed by Paradox Interactive.
 
 ## License
 
-The core project license is **GNU General Public License v3.0 (GPL-3.0)**.
-This repository also applies the **Commons Clause** condition described in
-[LICENSE](LICENSE). The complete terms in that file control; see
-[NOTICE.md](NOTICE.md) for historical licensing and third-party attribution
-details.
+The original project code is licensed under the **GNU General Public License
+v3.0 (GPL-3.0)**; see [LICENSE](LICENSE). The included CrusaderPope code retains
+its upstream GNU GPL v3.0 terms with the Commons Clause, reproduced in
+[src/crusaderpope/LICENSE](src/crusaderpope/LICENSE). See [NOTICE.md](NOTICE.md)
+for licensing history and third-party attribution details.
